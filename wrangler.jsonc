@@ -1,0 +1,7 @@
+{
+  "name": "alem-da-letra-mcp",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-26",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [{ "binding": "DB", "database_name": "alem-da-letra-db", "database_id": "3391f634-fc88-40cf-9647-edd768738443" }]
+}
