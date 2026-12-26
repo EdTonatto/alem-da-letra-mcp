@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from 'node:os';
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 const orig=os.networkInterfaces;
 try{orig()}catch{os.networkInterfaces=()=>({lo:[{address:"127.0.0.1",family:"IPv4",internal:true,netmask:"255.0.0.0",cidr:"127.0.0.1/8",mac:"00:00:00:00:00:00"}]})}
 const {Miniflare,convertV4MiniflareOptions}=await import('miniflare');
@@ -41,5 +41,22 @@ try{
  r=await post("/sync/result",{id:tasks[0].id,status:"done",result:{idea_id:"test"}},sync);assert.equal(r.status,200);
  r=await post("/sync/result",{id:tasks[0].id,status:"running",result:{}},sync);assert.equal((await r.json()).status,"done");
  r=await post("/sync/snapshot",{drafts:[],projects:[],media:[],narrations:[],ideas:[],usage:{}},sync);assert.equal(r.status,200);
+ const rpc=async(name,args)=>{
+  const res=await post("/mcp",{jsonrpc:"2.0",id:9,method:"tools/call",params:{name,arguments:args}},auth);
+  assert.equal(res.status,200);const raw=await res.text();
+  const v=JSON.parse(raw.trim().startsWith("{")?raw:raw.split("\n").find(x=>x.startsWith("data: ")).slice(6));
+  assert.ok(!v.result.isError,JSON.stringify(v.result));return JSON.parse(v.result.content[0].text);
+ };
+ const draft=await rpc("create_project",{kind:"meaning",title:"Projeto fictício",prompt:"Teste fictício",plan_json:JSON.stringify({title:"Projeto fictício",description:"Descrição #teste",script:"Original",narration:"Original",tracks:[]})});
+ const upload_id=randomUUID(), raw=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a5T8AAAAASUVORK5CYII=","base64");
+ const sha256=createHash("sha256").update(raw).digest("hex");
+ const cut=24;const chunks=[raw.subarray(0,cut),raw.subarray(cut)];
+ for(let index=0;index<chunks.length;index++)await rpc("upload_cover_chunk",{upload_id,draft_id:draft.id,index,total:chunks.length,data:chunks[index].toString("base64")});
+ const cover=await rpc("attach_cover",{upload_id,draft_id:draft.id,sha256});assert.equal(cover.kind,"cover_asset");
+ r=await get("/sync/covers/"+upload_id);assert.equal(r.status,401);
+ r=await get("/sync/covers/"+upload_id,{headers:sync});assert.equal(r.status,200);const image=await r.json();assert.equal(image.sha256,sha256);assert.deepEqual(Buffer.concat(image.parts.map(x=>Buffer.from(x,"base64"))),raw);
+ r=await post("/sync/result",{id:upload_id,status:"done",result:{draft_id:draft.id}},sync);assert.equal(r.status,200);
+ r=await get("/sync/covers/"+upload_id,{headers:sync});assert.equal(r.status,400);
+ console.log("PASS private cover chunk transfer, hash, task, cleanup");
  console.log("PASS OAuth DCR+PKCE, unauthorized denial, authenticated MCP calls, D1 durable queue, terminal idempotence, snapshot");
 }finally{await mf.dispose()}

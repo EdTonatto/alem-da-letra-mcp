@@ -7,7 +7,7 @@ const schema = [
 export async function ready(db) { await db.batch(schema.map(s=>db.prepare(s))); }
 export const json=(x,status=200)=>Response.json(x,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 const terminal=new Set(["done","error","rejected"]);
-export const types=["import_draft","edit_draft","create_idea","narration","prepare","render","cover"];
+export const types=["import_draft","edit_draft","create_idea","narration","prepare","render","cover","cover_asset"];
 export async function queue(db,kind,title,payload,id=crypto.randomUUID()){
  if(!types.includes(kind))throw Error("Ação inválida");
  const p=JSON.stringify(payload);

@@ -3,10 +3,11 @@ import { createMcpHandler } from 'agents/mcp/server';
 import OAuthProvider from '@cloudflare/workers-oauth-provider';
 import { z } from 'zod';
 import * as db from './store.js';
+import * as covers from './covers.js';
 import { contracts } from './contracts.js';
 import formats from './skill-formats.json';
 const origin="https://alem-da-letra-mcp.edtonatto.workers.dev";
-const version="0.2.0";
+const version="0.3.0";
 const ownerKey=async env=>Array.from(await db.digest(env.OWNER_PASSWORD||"")).map(x=>x.toString(16).padStart(2,"0")).join("");
 const textResult=x=>({content:[{type:"text",text:JSON.stringify(x)}]});
 const ro={readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false};
@@ -25,7 +26,7 @@ function tools(env,authorized){
  const tasks=async()=>{await db.ready(env.DB);return db.list(env.DB)};
  const queue=async(kind,title,payload)=>{await db.ready(env.DB);return db.queue(env.DB,kind,title,payload)};
  register("studio_status","Último heartbeat e contagens sincronizadas. Dados podem estar desatualizados se PC offline.",z.object({}),async()=>{const p=await snap();return {online:p.online,updated:p.updated,projects:p.projects?.length||0,drafts:p.drafts?.length||0,media:p.media?.length||0};});
- register("list_skills","Lista as cinco skills e contratos de integração; capa gera direção de arte, não imagem.",z.object({}),()=>Object.keys(contracts).map(k=>({kind:k,...contracts[k]})));
+ register("list_skills","Lista as cinco skills e contratos de integração; capa gera direção de arte e permite anexar imagem já gerada.",z.object({}),()=>Object.keys(contracts).map(k=>({kind:k,...contracts[k]})));
  register("get_skill_contract","Contrato JSON para preparar plano no ChatGPT, usando a skill correspondente.",z.object({kind:z.enum(["meaning","sample","quiz","ranking","cover"])}),({kind})=>({...contracts[kind],...formats[kind]}));
  register("list_projects","Lista projetos locais sincronizados e projetos remotos pendentes.",z.object({}),async()=>{const p=await snap();return {online:p.online,updated:p.updated,projects:p.projects,drafts:p.drafts?.map(({script,narration,...r})=>r),remote:(await tasks()).filter(t=>t.kind==="import_draft").map(({payload,...r})=>r)};});
  register("get_project","Consulta projeto ou rascunho por ID; para rascunhos inclui texto e revisão.",z.object({id}),async({id})=>{const p=await snap();return (p.drafts||[]).find(x=>x.id===id)||(p.projects||[]).find(x=>x.id===id)||await db.get(env.DB,id)||{found:false};});
@@ -41,6 +42,8 @@ function tools(env,authorized){
  register("prepare_timeline","Solicita preparação com aprovação local. Com fontes e narração já selecionadas, pode executar a API GPT; caso contrário, encaminha para o Wizard.",z.object({id}),a=>queue("prepare","Preparar montagem",a),true);
  register("render_video","Solicita revisão/renderização local de um projeto existente. O usuário confirma no Studio.",z.object({id}),a=>queue("render","Renderizar vídeo",a),true);
  register("prepare_cover","Enfileira briefing de capa original vinculada a um projeto. Sem gerar imagem nesta ferramenta.",z.object({id,brief:z.string().min(5).max(4000)}),a=>queue("cover","Capa de publicação",a),true);
+ register("upload_cover_chunk","Envia uma parte base64 de arquivo de capa original já disponível, sem buscar URLs. Gere UUID upload_id, use o mesmo draft_id, numere de 0, até 32 partes de 64000 caracteres base64 cada; máximo 1,5 MB de imagem PNG/JPG/WebP. Depois chame attach_cover com SHA-256 dos bytes completos.",z.object({upload_id:id,draft_id:id,index:z.number().int().min(0).max(31),total:z.number().int().min(1).max(32),data:z.string().min(4).max(64000)}),async a=>{await db.ready(env.DB);return covers.put(env.DB,a)},true);
+ register("attach_cover","Valida e enfileira a capa original já enviada para o rascunho, inclusive com PC desligado. SHA-256 hexadecimal dos bytes completos. Não gera imagem nem publica.",z.object({upload_id:id,draft_id:id,sha256:z.string().regex(/^[a-f0-9]{64}$/)}),async a=>{await db.ready(env.DB);return covers.finish(env.DB,a)},true);
  register("list_jobs","Lista fila remota e resultados.",z.object({}),async()=> (await tasks()).map(({payload,...r})=>r));
  register("get_job_status","Consulta tarefa remota pelo ID.",z.object({id}),async({id})=>{await db.ready(env.DB);return await db.get(env.DB,id)||{found:false};});
  return s;
@@ -52,7 +55,9 @@ async function sync(req,env){
  const path=new URL(req.url).pathname;
  if(path==="/sync/pull"&&req.method==="GET")return db.json({tasks:await db.list(env.DB,true)});
  if(path==="/sync/snapshot"&&req.method==="POST"){const v=await db.parse(req);await db.saveSnapshot(env.DB,v);return db.json({ok:true});}
- if(path==="/sync/result"&&req.method==="POST"){const v=await db.parse(req,20000);return db.json(await db.transition(env.DB,v.id,v.status,v.result));}
+ if(path==="/sync/result"&&req.method==="POST"){const v=await db.parse(req,20000);const result=await db.transition(env.DB,v.id,v.status,v.result);if(result.kind==="cover_asset"&&["done","rejected"].includes(result.status))await covers.cleanup(env.DB,result.id);return db.json(result);}
+ const assetPath=path.match(/^\/sync\/covers\/([a-f0-9-]{36})$/);
+ if(assetPath&&req.method==="GET")return db.json(await covers.read(env.DB,assetPath[1]));
  return db.json({error:"Não encontrado"},404);
 }
 const defaultHandler={async fetch(req,env){
@@ -67,7 +72,7 @@ const defaultHandler={async fetch(req,env){
    const consent=await oauth.beginConsent(parsed);
    consent.headers.set("Content-Type","text/html; charset=utf-8");
    consent.headers.set("Cache-Control","no-store");
-   return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Além da Letra Studio</title><h1>Autorizar integração privada</h1><p>Cliente: ${esc(details.clientName)} (${esc(details.clientDomain||"nome não verificado")})</p><p>Destino: <strong>${esc(details.redirectHost)}</strong></p><p>Permissões: leitura de metadados e criação de tarefas para revisão no Studio. Nenhum arquivo de mídia é transferido.</p><form method="post"><input type="hidden" name="handle" value="${esc(consent.handle)}"><label>Senha exclusiva do Studio <input type="password" autocomplete="current-password" name="password" required maxlength="4096"></label><button name="decision" value="approve">Autorizar</button><button name="decision" value="deny" formnovalidate>Negar</button></form>`,{headers:consent.headers});
+   return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Além da Letra Studio</title><h1>Autorizar integração privada</h1><p>Cliente: ${esc(details.clientName)} (${esc(details.clientDomain||"nome não verificado")})</p><p>Destino: <strong>${esc(details.redirectHost)}</strong></p><p>Permissões: leitura de metadados e criação de tarefas para revisão no Studio. Capas enviadas explicitamente podem ser sincronizadas; áudio e vídeo não são transferidos.</p><form method="post"><input type="hidden" name="handle" value="${esc(consent.handle)}"><label>Senha exclusiva do Studio <input type="password" autocomplete="current-password" name="password" required maxlength="4096"></label><button name="decision" value="approve">Autorizar</button><button name="decision" value="deny" formnovalidate>Negar</button></form>`,{headers:consent.headers});
   }
   if(req.method!=="POST")return db.json({error:"Método inválido"},405);
   if(req.headers.get("origin")!==origin)return db.json({error:"Origem inválida"},403);

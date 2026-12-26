@@ -1,6 +1,6 @@
 # Além da Letra MCP
 
-Ponte privada entre ChatGPT e Além da Letra Studio, hospedada em Cloudflare Workers. O D1 armazena tarefas e o último snapshot de metadados; o KV armazena autorizações OAuth. Não são enviados arquivos de áudio/vídeo, credenciais do Studio nem chaves de API.
+Ponte privada entre ChatGPT e Além da Letra Studio, hospedada em Cloudflare Workers. O D1 armazena tarefas e o último snapshot de metadados; o KV armazena autorizações OAuth. Não são enviados arquivos de áudio/vídeo, credenciais do Studio nem chaves de API. Capas originais podem ser explicitamente enviadas do ChatGPT para o Studio.
 
 ## Configuração
 - Worker: `alem-da-letra-mcp`, banco D1 binding `DB`, namespace KV binding `OAUTH_KV` (já configurados em Wrangler).
@@ -12,7 +12,10 @@ Ponte privada entre ChatGPT e Além da Letra Studio, hospedada em Cloudflare Wor
 - Em instalação por código, variável de ambiente `STUDIO_SYNC_TOKEN`. O token jamais deve ser enviado ao ChatGPT.
 
 ## Operações
-Consulta de projetos, mídias, narrações, vídeos prontos, ideias, uso e tarefas; importação de rascunhos dos quatro formatos usando os contratos reais do Wizard; revisão de texto, Kanban, narração, planejamento e renderização local mediante confirmação. Capa: briefing para importar arte original. As referências externas são apenas metadados; nenhum download de música, transferência de arquivos, postagem pública ou pagamento é executado no Worker. Fontes locais selecionadas são necessárias para montagem.
+Consulta de projetos, mídias, narrações, vídeos prontos, ideias, uso e tarefas; importação de rascunhos dos quatro formatos usando os contratos reais do Wizard; revisão de texto, Kanban, narração, planejamento e renderização local mediante confirmação. Capa: briefing e transferência privada de arte original já gerada. As referências externas são apenas metadados; nenhum download de música, transferência de áudio/vídeo, postagem pública ou pagamento é executado no Worker. Fontes locais selecionadas são necessárias para montagem.
 
 ## Testes
 `npm ci && npm test`: empacotamento e teste de OAuth, PKCE, autorização, MCP e fila D1 em Miniflare, com credenciais fictícias.
+
+## Capa recebida do ChatGPT (MCP 0.3)
+Depois de criar/localizar o rascunho, envie uma imagem original PNG/JPG/WebP já disponível ao ChatGPT, até 1,5 MB: gere um UUID de upload, calcule SHA-256 dos bytes, divida em até 32 partes de no máximo 48000 bytes (base64 de até 64000 caracteres) e chame `upload_cover_chunk` com o ID do rascunho, índice e total. Finalize por `attach_cover` com o SHA-256 hexadecimal. O Worker valida as partes e enfileira apenas a referência; o Studio autenticado usa a rota privada de sincronização, valida a integridade, salva a imagem e confirma o recebimento. Não há URLs públicas nem downloads externos. Partes incompletas expiram após 30 dias; capas concluídas ficam disponíveis até o recebimento. O Studio pede confirmação antes de substituir uma capa local. Atualize o Studio antes de usar as novas ferramentas; o ChatGPT pode precisar atualizar/reconectar o MCP para reconhecê-las.
