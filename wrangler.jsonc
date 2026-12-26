@@ -12,5 +12,11 @@
       "database_id": "3391f634-fc88-40cf-9647-edd768738443"
     }
   ],
-  "workers_dev": true
+  "workers_dev": true,
+  "kv_namespaces": [
+    {
+      "binding": "OAUTH_KV",
+      "id": "74dcea0d51fc46a7b0619ce7ea934e4b"
+    }
+  ]
 }

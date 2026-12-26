@@ -1,16 +1,18 @@
 # Além da Letra MCP
 
-MVP de diagnóstico, sem acesso a dados ou tarefas reais. O endpoint HTTPS `/mcp` oferece apenas `studio_ping`. `/health` indica que o Worker respondeu; não comprova que o PC ou o D1 estão online.
+Ponte privada entre ChatGPT e Além da Letra Studio, hospedada em Cloudflare Workers. O D1 armazena tarefas e o último snapshot de metadados; o KV armazena autorizações OAuth. Não são enviados arquivos de áudio/vídeo, credenciais do Studio nem chaves de API.
 
-## Desenvolvimento
+## Configuração
+- Worker: `alem-da-letra-mcp`, banco D1 binding `DB`, namespace KV binding `OAUTH_KV` (já configurados em Wrangler).
+- Worker Settings → Variables and Secrets: configure `OWNER_PASSWORD` e `STUDIO_SYNC_TOKEN` como Secrets, distintos e aleatórios (32+ caracteres). Não coloque os valores no GitHub ou KV.
+- Deploy pelo GitHub ou `npm ci && npm run deploy`. O schema D1 é criado automaticamente no primeiro acesso autorizado.
+- Abra `/health`: modo `oauth` indica que KV e senha estão configurados. Sem autenticação válida, o MCP expõe apenas o diagnóstico caso não esteja configurado; quando configurado exige OAuth.
+- No ChatGPT, recrie a conexão MCP em `https://alem-da-letra-mcp.edtonatto.workers.dev/mcp` usando OAuth (registro dinâmico, PKCE). Autorize com OWNER_PASSWORD na página do próprio Worker.
+- No Studio atualizado, Configurações → Token MCP: informe STUDIO_SYNC_TOKEN, salve e reinicie. A aba Wizard mostra status e tarefas. PC desligado: tarefas ficam pendentes. PC ligado: sincronização a cada 30 segundos.
+- Em instalação por código, variável de ambiente `STUDIO_SYNC_TOKEN`. O token jamais deve ser enviado ao ChatGPT.
 
-- `npm install`
-- `npm run check` (build sem publicar)
-- `npm run dev` (teste local)
-- `npm run deploy` (deploy; normalmente disparado pelo GitHub na Cloudflare)
+## Operações
+Consulta de projetos, mídias, narrações, vídeos prontos, ideias, uso e tarefas; importação de rascunhos dos quatro formatos usando os contratos reais do Wizard; revisão de texto, Kanban, narração, planejamento e renderização local mediante confirmação. Capa: briefing para importar arte original. As referências externas são apenas metadados; nenhum download de música, transferência de arquivos, postagem pública ou pagamento é executado no Worker. Fontes locais selecionadas são necessárias para montagem.
 
-No ChatGPT, cadastre `https://alem-da-letra-mcp.edtonatto.workers.dev/mcp` sem autenticação **somente para esse teste**. Peça a execução de `studio_ping`. Não há credenciais ou dados de projetos neste MVP.
-
-## Próxima etapa
-
-Implementar OAuth 2.1, autenticação separada do worker Windows, migrações D1, projetos, fila e sincronização. Não disponibilizar leitura/escrita de dados reais antes de autenticar e autorizar todas as operações. O ID D1 na configuração identifica o recurso, não é uma credencial; nenhum token deve ser versionado.
+## Testes
+`npm ci && npm test`: empacotamento e teste de OAuth, PKCE, autorização, MCP e fila D1 em Miniflare, com credenciais fictícias.

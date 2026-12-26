@@ -1,1 +1,21 @@
-{"name":"alem-da-letra-mcp","version":"0.1.0","private":true,"type":"module","scripts":{"dev":"wrangler dev","deploy":"wrangler deploy","check":"wrangler deploy --dry-run --outdir dist"},"dependencies":{"agents":"0.38.1","@modelcontextprotocol/server":"^2.4.0","zod":"4.6.7"},"devDependencies":{"wrangler":"4.177.0"}}
+{
+  "name": "alem-da-letra-mcp",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "check": "wrangler deploy --dry-run --outdir dist",
+    "test": "npm run check && node test-smoke.mjs"
+  },
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.5.0",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "agents": "0.38.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

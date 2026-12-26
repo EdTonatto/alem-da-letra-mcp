@@ -1,0 +1,45 @@
+import fs from "node:fs";
+import os from 'node:os';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+const orig=os.networkInterfaces;
+try{orig()}catch{os.networkInterfaces=()=>({lo:[{address:"127.0.0.1",family:"IPv4",internal:true,netmask:"255.0.0.0",cidr:"127.0.0.1/8",mac:"00:00:00:00:00:00"}]})}
+const {Miniflare,convertV4MiniflareOptions}=await import('miniflare');
+const mf=new Miniflare(convertV4MiniflareOptions({publicUrl:"https://alem-da-letra-mcp.edtonatto.workers.dev",workers:[{modules:[{type:"ESModule",path:"test-wrapper.js",contents:"import app from \"./index.js\";\nexport default {fetch(request,env,ctx){const headers=new Headers(request.headers);headers.set(\"Host\",new URL(request.url).host);return app.fetch(new Request(request,{headers}),env,ctx)}}\n"},{type:"ESModule",path:"index.js",contents:fs.readFileSync("dist/index.js","utf8")}],compatibilityDate:"2026-12-26",compatibilityFlags:["nodejs_compat"],d1Databases:["DB"],kvNamespaces:["OAUTH_KV"],bindings:{OWNER_PASSWORD:"a".repeat(40),STUDIO_SYNC_TOKEN:"b".repeat(40)}}]}));
+const base="https://alem-da-letra-mcp.edtonatto.workers.dev", redirect="https://chatgpt.com/connector_platform_oauth_redirect";
+const get=(path,options)=>mf.dispatchFetch(base+path,options);
+const post=(path,data,headers={},form=false)=>get(path,{method:"POST",headers:{"Content-Type":form?"application/x-www-form-urlencoded":"application/json",...headers},body:form?new URLSearchParams(data).toString():JSON.stringify(data),redirect:"manual"});
+try{
+ let r=await get("/health");assert.equal(r.status,200);assert.equal((await r.json()).mode,"oauth");
+ r=await get("/sync/pull");assert.equal(r.status,401);
+ const sync={Authorization:"Bearer "+"b".repeat(40)};
+ r=await get("/sync/pull",{headers:sync});assert.equal(r.status,200);assert.deepEqual((await r.json()).tasks,[]);
+ r=await post("/mcp",{jsonrpc:"2.0",id:1,method:"tools/list",params:{}},{Accept:"application/json, text/event-stream"});assert.equal(r.status,401);
+ r=await get("/.well-known/oauth-authorization-server");assert.equal(r.status,200);
+ r=await post("/register",{client_name:"Test ChatGPT",redirect_uris:[redirect],token_endpoint_auth_method:"none",grant_types:["authorization_code","refresh_token"],response_types:["code"]});
+ assert.equal(r.status,201);const client=await r.json();
+ const verifier="x".repeat(48), challenge=createHash("sha256").update(verifier).digest("base64url");
+ const q=new URLSearchParams({client_id:client.client_id,response_type:"code",redirect_uri:redirect,scope:"studio",state:"test-state",code_challenge:challenge,code_challenge_method:"S256",resource:base+"/mcp"});
+ r=await get("/authorize?"+q,{redirect:"manual"});assert.equal(r.status,200);
+ const html=await r.text(),handle=html.match(/name="handle" value="([^"]+)"/)[1],cookie=r.headers.get("set-cookie").split(";")[0];
+ r=await post("/authorize",{handle,decision:"approve",password:"a".repeat(40)},{Cookie:cookie,Origin:base},true);
+ if(r.status!==302)console.log("authorize status",r.status,await r.clone().text());
+ assert.equal(r.status,302);const code=new URL(r.headers.get("location")).searchParams.get("code");
+ r=await post("/oauth/token",{grant_type:"authorization_code",client_id:client.client_id,code,redirect_uri:redirect,code_verifier:verifier,resource:base+"/mcp"},{},true);
+ if(r.status!==200)console.log("token status",r.status,await r.clone().text());
+ assert.equal(r.status,200);const {access_token}=await r.json();assert.ok(access_token);
+ const auth={Host:new URL(base).host,Authorization:"Bearer "+access_token,Accept:"application/json, text/event-stream","MCP-Protocol-Version":"2025-11-25"};
+ r=await post("/mcp",{jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:"2025-11-25",capabilities:{},clientInfo:{name:"test",version:"1"}}},auth);
+ if(r.status!==200)console.log("MCP initialize",r.status,await r.clone().text());
+ assert.equal(r.status,200);
+ r=await post("/mcp",{jsonrpc:"2.0",id:2,method:"tools/list",params:{}},auth);
+ assert.equal(r.status,200);assert.ok((await r.text()).includes("create_project"));
+ r=await post("/mcp",{jsonrpc:"2.0",id:3,method:"tools/call",params:{name:"create_idea",arguments:{title:"Teste fictício",notes:"Teste local"}}},auth);
+ assert.equal(r.status,200);assert.ok((await r.text()).includes("pending"));
+ r=await get("/sync/pull",{headers:sync});const tasks=(await r.json()).tasks;assert.equal(tasks.length,1);
+ r=await post("/sync/result",{id:tasks[0].id,status:"awaiting_approval",result:{}},sync);assert.equal(r.status,200);
+ r=await post("/sync/result",{id:tasks[0].id,status:"done",result:{idea_id:"test"}},sync);assert.equal(r.status,200);
+ r=await post("/sync/result",{id:tasks[0].id,status:"running",result:{}},sync);assert.equal((await r.json()).status,"done");
+ r=await post("/sync/snapshot",{drafts:[],projects:[],media:[],narrations:[],ideas:[],usage:{}},sync);assert.equal(r.status,200);
+ console.log("PASS OAuth DCR+PKCE, unauthorized denial, authenticated MCP calls, D1 durable queue, terminal idempotence, snapshot");
+}finally{await mf.dispose()}
