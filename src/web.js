@@ -188,6 +188,7 @@ function timelineEditor(p,v){
  if(!["ready","done"].includes(v.status))return;
  const panel=node("section");p.append(panel);panel.append(node("h3","Montagem sincronizada"));
  const edit=cached(v,"timeline",v.edit?JSON.parse(JSON.stringify(v.edit)):v.timeline?{timeline:JSON.parse(JSON.stringify(v.timeline))}:null);
+ if(cached(v,"timeline",null))dirty=true;
  if(!edit){panel.append(node("p","Aguarde a preparação ou atualização do PC."));return;}
  captionEditor(panel,v,edit);panel.addEventListener("input",()=>recover(v,"timeline",edit));panel.addEventListener("change",()=>recover(v,"timeline",edit));
  const sources=v.audio_sources||{};if(!v.audio_sources&&!v.caption_settings)panel.append(node("p","Atualize o Studio PC e sincronize para ouvir os trechos e configurar legendas.","muted"));
@@ -211,11 +212,11 @@ function timelineEditor(p,v){
   const label=node("label","Ajuste manual de origem mantendo os tempos de saída","check"),check=node("input");check.type="checkbox";shiftCheck=check;check.checked=sourceShift;check.onchange=()=>{sourceShift=check.checked;edit.source_shift=sourceShift;recover(v,"timeline",edit)};label.prepend(check);panel.append(label);
  }else if(edit.tracks){for(const t of edit.tracks){const c=node("div",null,"timelineCard"),r=node("div",null,"cutrow");c.append(node("strong",t.track_id+" · "+(t.title||"")));numeric(r,"Duração (s)",t,"duration");numeric(r,"Início áudio (s)",t,"source_start",true);numeric(r,"Início vídeo (s)",t,"clip_start",true);c.append(r);segmentPlayer(c,sources[t.track_id],()=>[t.source_start,t.source_start+t.duration]);panel.append(c)}}
  else if(edit.cuts){for(const [key,t] of Object.entries(edit.cuts)){const c=node("div",null,"timelineCard"),r=node("div",null,"cutrow");c.append(node("strong",key+" · "+t.asset));numeric(r,"Início (s)",t,"start");numeric(r,"Duração (s)",t,"length");numeric(r,"Pausa (s)",t,"hold",true);c.append(r);segmentPlayer(c,sources[t.asset],()=>[t.start,t.start+t.length]);panel.append(c)}}
- panel.append(button("Salvar cortes e legendas no PC",async()=>{queued(await send("/timeline","POST",{id:v.id,revision:v.revision,edit:{...edit,source_shift:sourceShift}}));dirty=false},"button"),button("Gerar prévia da montagem salva",async()=>{if(dirty)throw Error("Salve os cortes antes de gerar a prévia.");if(confirm("Gerar prévia completa no PC (pode demorar tanto quanto uma renderização)? Salve os cortes antes."))queued(await send("/preview","POST",{id:v.id,revision:v.revision}))}));
+ panel.append(button("Salvar cortes e legendas no PC",async()=>{queued(await send("/timeline","POST",{id:v.id,revision:v.revision,edit:{...edit,source_shift:sourceShift}}));forget(v,"timeline")},"button"),button("Gerar prévia da montagem salva",async()=>{if(dirty)throw Error("Salve os cortes antes de gerar a prévia.");if(confirm("Gerar prévia completa no PC (pode demorar tanto quanto uma renderização)? Salve os cortes antes."))queued(await send("/preview","POST",{id:v.id,revision:v.revision}))}));
 }
 
 async function openRecord(collection,id,requestedStep=null,origin=null){
- stopAudio();const v=await api("/"+collection+"/"+id);page=collection;dirty=false;selection={collection,id,step:requestedStep,origin};$("counts").hidden=true;$("heading").textContent=names[collection];$("subtitle").textContent="";root.replaceChildren(button(origin?"Voltar à produção":"Voltar",async()=>{if(!mayLeave())return;if(origin)return openRecord("drafts",origin);await render()}));
+ stopAudio();const v=await api("/"+collection+"/"+id);page=collection;dirty=false;selection={collection,id,step:requestedStep,origin};document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$("counts").hidden=true;$("heading").textContent=names[collection];$("subtitle").textContent="";root.replaceChildren(button(origin?"Voltar à produção":"Voltar",async()=>{if(!mayLeave())return;if(origin)return openRecord("drafts",origin);await render()}));
  const p=node("div",null,"panel");root.append(p);p.append(node("h2",v.title||id));
  const live=await api("/local-files/status").catch(()=>({online:false}));
  if(collection==="drafts"){
@@ -226,7 +227,7 @@ async function openRecord(collection,id,requestedStep=null,origin=null){
   const step=requestedStep&&stages.indexOf(requestedStep)<=max?requestedStep:reached;
   selection.step=requestedStep;const bar=node("div",null,"steps");
   for(const [i,k] of stages.entries()){const b=button(stageNames[k],async()=>{if(mayLeave())await openRecord("drafts",id,k)},"step"+(k===step?" current":i<max?" done":""));b.disabled=i>max;bar.append(b)}p.append(bar);
-  if(!v.local_revision)p.append(node("p","Aguardando sincronização com o PC. Você pode revisar o roteiro enquanto isso."));
+  if(v.pending_task)p.append(node("p","Sincronização do roteiro pendente.","muted"));if(!v.local_revision)p.append(node("p","Aguardando sincronização com o PC. Você pode revisar o roteiro enquanto isso."));
   const tracks=v.tracks||v.plan?.tracks||[];
   const footer=node("div",null,"wizardFooter");
   async function advance(next,media=v.selection||{},narration=v.narration_job||null){
@@ -236,7 +237,7 @@ async function openRecord(collection,id,requestedStep=null,origin=null){
   }
   if(step==="plan"){
    const old={description:v.description||v.plan?.description||"",script:v.script||v.plan?.script||"",narration:v.narration||v.plan?.narration||""};
-   const draft=cached(v,"plan",old);const desc=field(p,"Descrição e hashtags","textarea",draft.description),script=field(p,"Roteiro","textarea",draft.script),voice=field(p,"Narração limpa","textarea",draft.narration);
+   const draft=cached(v,"plan",old);if(JSON.stringify(draft)!==JSON.stringify(old))dirty=true;const desc=field(p,"Descrição e hashtags","textarea",draft.description),script=field(p,"Roteiro","textarea",draft.script),voice=field(p,"Narração limpa","textarea",draft.narration);
    if(!["meaning","sample"].includes(v.kind)){script.readOnly=true;voice.readOnly=true}
    const values=()=>({description:desc.value,script:script.value,narration:voice.value});for(const el of [desc,script,voice])el.addEventListener("input",()=>recover(v,"plan",values()));
    if(live.online&&v.has_cover){p.append(node("h3","Capa recebida"));fileActions(p,"draft_cover",id,"image/jpeg",v.title)}
@@ -287,7 +288,7 @@ p.append(node("h3","Mídias a conferir"));const choicesDownload=[];
    p.append(button(linked?"Refazer análise da montagem":"Analisar e preparar montagem",()=>requestJob(linked?"rebuild":"prepare",id),"button"));
    if(linked){p.append(node("p",projectStatus(linked.status)));projectPanel(p,linked,"assembly",live,id);if(linked.status==="done")footer.append(button("Conferir publicação",()=>openRecord("drafts",id,"publish"),"button"))}
    if(v.previous_project_ids?.length){const d=node("details");d.append(node("summary","Versões anteriores"));for(const old of v.previous_project_ids)d.append(button(old.slice(0,8),()=>openRecord("projects",old,"assembly",id)));p.append(d)}
-  }else if(step==="publish"&&linked){projectPanel(p,linked,"publish",live,id)}
+  }else if(step==="publish"&&linked){projectPanel(p,linked,"publish",live,id,v)}
   if(footer.childNodes.length)p.append(footer);
  }else if(collection==="projects"){
   const mode=requestedStep==="publish"&&v.status==="done"?"publish":"assembly";const tabs=node("div",null,"steps");tabs.append(button("Montagem",()=>{if(mayLeave())return openRecord(collection,id,"assembly",origin)},"step"+(mode==="assembly"?" current":"")));const pub=button("Publicar",()=>{if(mayLeave())return openRecord(collection,id,"publish",origin)},"step"+(mode==="publish"?" current":""));pub.disabled=v.status!=="done";tabs.append(pub);p.append(tabs);projectPanel(p,v,mode,live,origin);
@@ -298,11 +299,11 @@ p.append(node("h3","Mídias a conferir"));const choicesDownload=[];
   details(p,v);
  }
 }
-function projectPanel(p,v,mode,live,origin){
+function projectPanel(p,v,mode,live,origin,draft=null){
  if(mode==="assembly"){timelineEditor(p,v);if(live.online&&v.has_preview){const preview=node("div");preview.append(node("h3","Prévia completa"));fileActions(preview,"preview",v.id,"video/mp4",v.title);p.append(preview)}
  if(["ready","done"].includes(v.status))p.append(button("Renderizar vídeo no PC",()=>{if(dirty)throw Error("Salve os cortes antes de renderizar.");return requestJob("render",v.id)},"button"));return;}
- if(v.publication){const description=[v.publication.description,v.publication.hashtags].filter(Boolean).join(" ");p.append(node("h3","Descrição e hashtags"),node("p",description),button("Copiar descrição",()=>navigator.clipboard.writeText(description)))}
- if(live.online){p.append(node("h3","Vídeo final"));fileActions(p,"video",v.id,"video/mp4",v.title);if(v.publication?.has_cover){const cover=node("div");cover.append(node("h3","Capa de publicação"));fileActions(cover,"publication_cover",v.id,"image/jpeg",v.title);p.append(cover)}}
+ if(v.publication||draft){const description=[v.publication?.description,v.publication?.hashtags].filter(Boolean).join(" ")||draft?.description||draft?.plan?.description||"";p.append(node("h3","Descrição e hashtags"),node("p",description),button("Copiar descrição",()=>navigator.clipboard.writeText(description)))}
+ if(live.online){p.append(node("h3","Vídeo final"));fileActions(p,"video",v.id,"video/mp4",v.title);if(v.publication?.has_cover){const cover=node("div");cover.append(node("h3","Capa de publicação"));fileActions(cover,"publication_cover",v.id,"image/jpeg",v.title);p.append(cover)}else if(draft?.has_cover){const cover=node("div");cover.append(node("h3","Capa recebida"));fileActions(cover,"draft_cover",draft.id,"image/jpeg",draft.title);p.append(cover)}}
  if(!live.online)p.append(node("p","Ligue o PC para acessar os arquivos."));
  if(!v.ready)p.append(button("Pronto para publicar",()=>requestJob("mark_ready",v.id),"button"));else p.append(node("p","Pronto para publicar"));
 }
