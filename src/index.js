@@ -13,7 +13,7 @@ export {LocalRelay} from './local-relay.js';
 import { contracts } from './contracts.js';
 import formats from './skill-formats.json';
 const origin="https://alem-da-letra-mcp.edtonatto.workers.dev";
-const version="0.8.0";
+const version="0.8.1";
 const ownerKey=async env=>Array.from(await db.digest(env.OWNER_PASSWORD||"")).map(x=>x.toString(16).padStart(2,"0")).join("");
 const textResult=x=>({content:[{type:"text",text:JSON.stringify(x)}]});
 const ro={readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false};
@@ -65,7 +65,7 @@ async function sync(req,env){
  await db.ready(env.DB);
  const path=new URL(req.url).pathname;
  if(path==="/sync/relay"&&req.method==="GET")return relay.connect(req,env);
- if(path==="/sync/pull"&&req.method==="GET")return db.json({tasks:await db.list(env.DB,true,["1","2","3","4"].includes(new URL(req.url).searchParams.get("core")),["2","3","4"].includes(new URL(req.url).searchParams.get("core")),["3","4"].includes(new URL(req.url).searchParams.get("core")),new URL(req.url).searchParams.get("core")==="4"),core_version:1,asset_version:1,storage:!!env.ASSETS});
+ if(path==="/sync/pull"&&req.method==="GET")return db.json({tasks:await db.list(env.DB,true,["1","2","3","4","5"].includes(new URL(req.url).searchParams.get("core")),["2","3","4","5"].includes(new URL(req.url).searchParams.get("core")),["3","4","5"].includes(new URL(req.url).searchParams.get("core")),["4","5"].includes(new URL(req.url).searchParams.get("core")),new URL(req.url).searchParams.get("core")==="5"),core_version:1,asset_version:1,storage:!!env.ASSETS});
  if(path==="/sync/assets/status"&&req.method==="GET")return db.json(await assets.status(env));
  if(path==="/sync/assets"&&req.method==="POST")return db.json(await assets.begin(env,await db.parse(req,12000)));
  const file=path.match(/^\/sync\/assets\/([a-f0-9-]{36})(?:\/(parts\/([0-9]+)|finish|file))?$/i);

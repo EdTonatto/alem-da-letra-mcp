@@ -2,6 +2,7 @@ import * as store from './store.js';
 import * as core from './core.js';
 import * as assets from './assets.js';
 import * as relay from './local-relay.js';
+import {canonicalYoutube} from './media-links.js';
 const ORIGIN="https://alem-da-letra-mcp.edtonatto.workers.dev";
 const COOKIE="__Secure-studio_session",TTL=86400;
 const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
@@ -58,18 +59,34 @@ export async function serve(req,env){
  const control=path.match(/^\/jobs\/([a-f0-9-]{36})\/(retry|cancel)$/i);
  if(control&&req.method==="POST"){
   const j=await store.get(env.DB,control[1]);if(!j)return store.json({error:"Tarefa não encontrada."},404);
-  if(control[2]==="retry"&&["error","rejected"].includes(j.status)&&["media_download","narration","prepare","render","timeline_edit","mark_ready","preview","caption_edit"].includes(j.kind))
+  if(control[2]==="retry"&&["error","rejected"].includes(j.status)&&["media_download","media_download_corrected","media_link","narration","prepare","render","timeline_edit","mark_ready","preview","caption_edit"].includes(j.kind))
    return store.json(await store.queueOnce(env.DB,j.kind,j.title,j.payload),202);
-  if(control[2]==="cancel"&&j.kind==="media_download"&&j.status==="running")
+  if(control[2]==="cancel"&&["media_download","media_download_corrected"].includes(j.kind)&&j.status==="running")
    return store.json(await store.queueOnce(env.DB,"cancel_media","Cancelar download",{task_id:j.id}),202);
   return store.json({error:"Operação não disponível para este estado."},409);
  }
+ if(path==="/media-link"&&req.method==="POST"){
+  const a=await store.parse(req,12000),v=await core.get(env.DB,"drafts",a.id),t=v?.tracks?.find(t=>t.id===a.track_id),url=canonicalYoutube(a.url);
+  if(!v?.local_revision||!t||!url)return store.json({error:"Informe o link HTTPS de um vídeo individual do YouTube."},400);
+  if(v.selection?.[t.id]&&t.youtube_url!==url)return store.json({error:"Já existe uma mídia vinculada. Remova a seleção primeiro."},409);
+  if(t.youtube_url===url)return store.json({status:"done",message:"O link já está correto."});
+  return store.json(await store.queueOnce(env.DB,"media_link","Corrigir link · "+t.title,{id:v.id,track_id:t.id,expected_url:t.youtube_url??null,url}),202);
+ }
  if(path==="/media-downloads"&&req.method==="POST"){
-  const a=await store.parse(req,12000),v=await core.get(env.DB,"drafts",a.id);
+  const a=await store.parse(req,150000),v=await core.get(env.DB,"drafts",a.id);
   if(!v?.local_revision||a.authorized!==true||!["mp3","mp4"].includes(a.format)||!["480","720","1080"].includes(a.quality)||!Array.isArray(a.tracks)||!a.tracks.length||a.tracks.length>60)return store.json({error:"Selecione faixas e confirme a autorização."},400);
+  const links=a.links??{};
+  if(!links||typeof links!=="object"||Array.isArray(links)||Object.keys(links).some(k=>!a.tracks.includes(k)))return store.json({error:"Links inválidos."},400);
   const rows=[...new Set(a.tracks)].map(id=>(v.tracks||[]).find(t=>t.id===id));
-  if(rows.some(t=>!t||!/^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/.test(t.youtube_url||"")))return store.json({error:"Uma faixa não possui referência de origem válida."},400);
-  const items=[];for(const t of rows)items.push(await store.queueOnce(env.DB,"media_download","Baixar · "+t.title,{id:v.id,track_id:t.id,url:t.youtube_url,format:a.format,quality:a.quality,authorized:true}));
+  const requests=[];
+  for(const t of rows){
+   if(!t||v.selection?.[t.id])return store.json({error:"Faixa inválida ou já vinculada."},400);
+   const url=canonicalYoutube(Object.hasOwn(links,t.id)?links[t.id]:t.youtube_url);
+   if(!url)return store.json({error:"Informe um link válido para "+t.title+"."},400);
+   const corrected=url!==t.youtube_url;
+   requests.push({kind:corrected?"media_download_corrected":"media_download",title:"Baixar · "+t.title,payload:{id:v.id,track_id:t.id,url,format:a.format,quality:a.quality,authorized:true,...(corrected?{expected_url:t.youtube_url??null}:{})}});
+  }
+  const items=[];for(const r of requests)items.push(await store.queueOnce(env.DB,r.kind,r.title,r.payload));
   return store.json({items},202);
  }
  if(path==="/preview"&&req.method==="POST"){

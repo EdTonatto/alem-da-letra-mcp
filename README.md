@@ -92,3 +92,6 @@ O Studio Web permite baixar mídias autorizadas dos links já cadastrados e veri
 
 ### Editor Web 0.8.0
 O Studio 5.0.8/6.0.7 anuncia `core=4`; edições de legenda são isoladas do protocolo anterior para impedir perda silenciosa dos estilos. Os metadados indicam somente IDs opacos de fontes já vinculadas ao projeto. A reprodução usa o relay autenticado `project_audio`, com suporte a intervalos WAV/MP4, sem R2. O player é individual por corte e permite repetir; o fundo musical pode ser escutado isoladamente. A prévia de estilo é aproximada e a renderização final usa as opções reais do Studio.
+
+### Correção manual de links (0.8.1)
+O editor apresenta um campo de URL por faixa, inclusive quando o link original está ausente. O servidor normaliza URLs individuais do YouTube, rejeita outros endereços e exige autorização explícita para o download. O worker local core=5 valida novamente, salva o endereço manual e preserva mídia já vinculada. Workers anteriores não recebem comandos de correção até serem atualizados.

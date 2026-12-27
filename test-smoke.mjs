@@ -106,6 +106,17 @@ try{
  r=await get("/sync/pull?core=3",{headers:sync});assert.ok(!(await r.json()).tasks.some(t=>t.id===caption.id));
  r=await get("/sync/pull?core=4",{headers:sync});assert.ok((await r.json()).tasks.some(t=>t.id===caption.id&&t.payload.edit.caption_settings.mode==="pop"));
  r=await get("/api/v1/projects/"+projectId,{headers:web});assert.equal((await r.json()).caption_settings.mode,"pop");
+ // Missing URL can be corrected manually, without inventing or fetching music in tests.
+ r=await post("/sync/core/import",{drafts:[{...productionDraft,revision:"local4",tracks:[{id:"A",title:"Synthetic",youtube_url:null}]}]},sync);assert.equal(r.status,200);
+ r=await post("/api/v1/media-link",{id:draft.id,track_id:"A",url:"https://evil.example/watch?v=abcdefghijk"},web);assert.equal(r.status,400);
+ r=await post("/api/v1/media-link",{id:draft.id,track_id:"A",url:"https://youtu.be/abcdefghijk?si=xyz"},web);assert.equal(r.status,202,await r.clone().text());const linkTask=await r.json();assert.equal(linkTask.payload.url,"https://www.youtube.com/watch?v=abcdefghijk");assert.equal(linkTask.payload.expected_url,null);
+ r=await post("/api/v1/media-downloads",{...request,links:{A:"https://youtu.be/abcdefghijk"},authorized:false},web);assert.equal(r.status,400);
+ r=await post("/api/v1/media-downloads",{...request,links:{A:"https://youtu.be/abcdefghijk"}},web);assert.equal(r.status,202,await r.clone().text());const corrected=(await r.json()).items[0];assert.equal(corrected.kind,"media_download_corrected");
+ r=await get("/sync/pull?core=4",{headers:sync});assert.ok(!(await r.json()).tasks.some(t=>[linkTask.id,corrected.id].includes(t.id)));
+ r=await get("/sync/pull?core=5",{headers:sync});assert.ok((await r.json()).tasks.some(t=>t.id===corrected.id));
+ r=await post("/sync/result",{id:corrected.id,status:"running",result:{}},sync);assert.equal(r.status,200);
+ r=await post("/api/v1/jobs/"+corrected.id+"/cancel",{},web);assert.equal(r.status,202);
+ console.log("PASS manual link correction, canonicalization, authorization, legacy compatibility");
  console.log("PASS v4 caption validation, sync, metadata, legacy worker exclusion");
  console.log("PASS v3 production authorization, deduplication, progress, cancellation, retry, timeline and preview revision");
  // Studio Web is public HTML only, its private data and R2 are authenticated.
