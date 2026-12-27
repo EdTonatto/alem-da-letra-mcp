@@ -5,7 +5,7 @@ const html=String.raw`<!doctype html><html lang="pt-BR"><head><meta charset="utf
 <aside><nav id="nav"><button data-page="drafts">Criar com IA</button><button data-page="projects">Projetos e vídeos</button><button data-page="media">Biblioteca local</button><button data-page="narrations">Narrações</button><button data-page="ideas">Ideias</button><button data-page="localFiles">Arquivos do PC</button><button data-page="assets">Arquivos cloud (opcional)</button><button data-page="jobs">Fila de tarefas</button><button data-page="usage">Uso</button></nav><p class="muted">Processamento e renderização no seu computador. Use o modo pessoal no PC para executar ordens autenticadas diretamente daqui.</p></aside>
 <article><div class="heading"><div><h1 id="heading">Criar com IA</h1><p id="subtitle">Gerencie seus projetos do ChatGPT.</p></div><button class="quiet" id="refresh">Atualizar</button></div><div id="counts" class="counts"></div><div id="status" role="status" aria-live="polite"></div><div id="jobNotice" role="status" aria-live="polite" hidden></div><section id="activity" class="panel" hidden></section><section id="content"></section></article>
 </div><p id="error" role="alert"></p></main></body></html>`;
-const css=String.raw`*{box-sizing:border-box} [hidden]{display:none!important}:root{color-scheme:dark;--bg:#101113;--panel:#1b1d20;--line:#34373b;--ink:#f2f3f5;--muted:#a6a9af;--accent:#eea86d}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,sans-serif}header{display:flex;align-items:center;gap:14px;padding:16px 26px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:1}.brand{display:flex;align-items:center;gap:12px;margin-right:auto}.brand strong{font-size:19px}.brand small{display:block;letter-spacing:2px;font-size:10px;color:var(--muted)}.mark{font:700 48px/1 Georgia;color:var(--accent)}.pill{font-size:12px;border:1px solid var(--line);padding:6px 10px;border-radius:30px}.online{color:#80e1b4}main{max-width:1440px;margin:auto;padding:24px}#workspace{display:grid;grid-template-columns:225px minmax(0,1fr);gap:28px}aside{padding-right:20px;border-right:1px solid var(--line)}nav{display:grid;gap:6px}nav button{text-align:left;background:transparent;color:var(--muted);border:0}nav button.active{background:#332821;color:var(--accent)}article{min-width:0}.heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.heading h1,h1{margin:0;font-size:28px;line-height:1.2}.heading p,p{margin:8px 0 14px;color:var(--muted)}.panel,.item,.count{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}.login{max-width:460px;margin:12vh auto}.counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}.count strong{font-size:23px}.count small{display:block;color:var(--muted)}.list{display:grid;gap:10px}.item{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.item>div{flex:1;min-width:200px}.item h3{font-size:16px;margin:0;overflow-wrap:anywhere}.item p{font-size:13px;margin:4px 0 0;overflow-wrap:anywhere}button,.button{font:inherit;font-weight:600;color:#25170c;background:var(--accent);border:1px solid transparent;padding:10px 15px;border-radius:8px;cursor:pointer;text-decoration:none;display:inline-block}button:disabled{opacity:.5;cursor:not-allowed}.quiet{color:var(--ink);border-color:var(--line);background:transparent}.danger{color:#f6a29e;background:transparent;border-color:#724340}label{display:grid;gap:5px;margin:12px 0;color:var(--muted)}input,textarea,select{font:inherit;width:100%;min-width:0;background:#121315;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px}textarea{min-height:120px;resize:vertical}textarea.code{font-family:monospace;min-height:220px}input[type=checkbox]{width:auto}.check{display:flex;align-items:center;gap:8px}.actions{display:flex;flex-wrap:wrap;gap:8px;margin:15px 0}.localPreview{width:100%;display:grid;gap:8px;margin-top:12px}.localPreview video,.localPreview img{width:100%;max-width:480px;max-height:65vh;object-fit:contain;background:#090909;border-radius:8px}.localPreview audio{width:100%;max-width:480px}.muted,#subtitle{color:var(--muted);font-size:13px}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:450px;overflow:auto;background:#111;padding:12px;border-radius:8px}#activity{margin:12px 0}#jobNotice{padding:12px;border:1px solid var(--accent);border-radius:8px;margin:12px 0;color:var(--ink);background:#26211d}progress{width:100%;accent-color:var(--accent);height:12px}.cutrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}.cutrow label{margin:4px 0}.cutrow input{padding:6px}.step.done{color:#80e1b4;border-color:#426b58}.timelineCard{border-top:1px solid var(--line);padding:12px 0}details{margin:12px 0}summary{cursor:pointer;color:var(--accent)}#error,#status{color:#f6a29e;white-space:pre-wrap;margin:8px 0}.steps{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}.step{font-size:13px;border:1px solid var(--line);padding:8px;border-radius:8px}.step.current{color:var(--accent);border-color:var(--accent)}@media(max-width:720px){header{padding:12px;gap:8px}.brand strong{font-size:15px}.pill{font-size:10px}main{padding:14px}#workspace{display:block}aside{padding:0;border:0}aside p{display:none}nav{display:flex;overflow-x:auto;gap:5px;padding-bottom:12px}nav button{white-space:nowrap}.heading h1{font-size:22px}.counts{gap:6px}.count{padding:10px}.item{padding:13px}.item>div{min-width:130px}.panel{padding:13px}}`;
+const css=String.raw`*{box-sizing:border-box} [hidden]{display:none!important}:root{color-scheme:dark;--bg:#101113;--panel:#1b1d20;--line:#34373b;--ink:#f2f3f5;--muted:#a6a9af;--accent:#eea86d}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,sans-serif}header{display:flex;align-items:center;gap:14px;padding:16px 26px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:1}.brand{display:flex;align-items:center;gap:12px;margin-right:auto}.brand strong{font-size:19px}.brand small{display:block;letter-spacing:2px;font-size:10px;color:var(--muted)}.mark{font:700 48px/1 Georgia;color:var(--accent)}.pill{font-size:12px;border:1px solid var(--line);padding:6px 10px;border-radius:30px}.online{color:#80e1b4}main{max-width:1440px;margin:auto;padding:24px}#workspace{display:grid;grid-template-columns:225px minmax(0,1fr);gap:28px}aside{padding-right:20px;border-right:1px solid var(--line)}nav{display:grid;gap:6px}nav button{text-align:left;background:transparent;color:var(--muted);border:0}nav button.active{background:#332821;color:var(--accent)}article{min-width:0}.heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.heading h1,h1{margin:0;font-size:28px;line-height:1.2}.heading p,p{margin:8px 0 14px;color:var(--muted)}.panel,.item,.count{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}.login{max-width:460px;margin:12vh auto}.counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}.count strong{font-size:23px}.count small{display:block;color:var(--muted)}.list{display:grid;gap:10px}.item{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.item>div{flex:1;min-width:200px}.item h3{font-size:16px;margin:0;overflow-wrap:anywhere}.item p{font-size:13px;margin:4px 0 0;overflow-wrap:anywhere}button,.button{font:inherit;font-weight:600;color:#25170c;background:var(--accent);border:1px solid transparent;padding:10px 15px;border-radius:8px;cursor:pointer;text-decoration:none;display:inline-block}button:disabled{opacity:.5;cursor:not-allowed}.quiet{color:var(--ink);border-color:var(--line);background:transparent}.danger{color:#f6a29e;background:transparent;border-color:#724340}label{display:grid;gap:5px;margin:12px 0;color:var(--muted)}input,textarea,select{font:inherit;width:100%;min-width:0;background:#121315;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px}textarea{min-height:120px;resize:vertical}textarea.code{font-family:monospace;min-height:220px}input[type=checkbox]{width:auto}.check{display:flex;align-items:center;gap:8px}.actions{display:flex;flex-wrap:wrap;gap:8px;margin:15px 0}.localPreview{width:100%;display:grid;gap:8px;margin-top:12px}.localPreview video,.localPreview img{width:100%;max-width:480px;max-height:65vh;object-fit:contain;background:#090909;border-radius:8px}.localPreview audio{width:100%;max-width:480px}.muted,#subtitle{color:var(--muted);font-size:13px}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:450px;overflow:auto;background:#111;padding:12px;border-radius:8px}#activity{margin:12px 0}#jobNotice{padding:12px;border:1px solid var(--accent);border-radius:8px;margin:12px 0;color:var(--ink);background:#26211d}progress{width:100%;accent-color:var(--accent);height:12px}.cutrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}.cutrow label{margin:4px 0}.cutrow input{padding:6px}.step.done{color:#80e1b4;border-color:#426b58}.segment-player{background:#151619;border:1px solid var(--line);border-radius:8px;padding:10px;margin:10px 0}.segment-player .actions{margin:0;align-items:center}.segment-player p{margin:4px 0}.caption-editor{background:#151619;border:1px solid var(--line);border-radius:10px;padding:12px}.caption-example{height:170px;max-width:320px;margin:12px auto;background:linear-gradient(145deg,#252637,#101012);border:1px solid var(--line);border-radius:8px;display:flex;align-items:stretch;justify-content:center}.caption-example[data-theme=arcade]{background:#24365c}.caption-example[data-theme=minimal]{background:#252525}.caption-sample{font-weight:800;text-align:center;color:#fff;text-shadow:0 2px 4px #000;align-self:flex-end;padding:12px;line-height:1.1}.caption-sample.middle{align-self:center}.caption-sample.top{align-self:flex-start}.caption-sample.pop{transform:scale(1.05)}.caption-sample.highlight span:first-child{background:#332b47;border-radius:4px}.timelineCard{border-top:1px solid var(--line);padding:12px 0}details{margin:12px 0}summary{cursor:pointer;color:var(--accent)}#error,#status{color:#f6a29e;white-space:pre-wrap;margin:8px 0}.steps{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}.step{font-size:13px;border:1px solid var(--line);padding:8px;border-radius:8px}.step.current{color:var(--accent);border-color:var(--accent)}@media(max-width:720px){header{padding:12px;gap:8px}.brand strong{font-size:15px}.pill{font-size:10px}main{padding:14px}#workspace{display:block}aside{padding:0;border:0}aside p{display:none}nav{display:flex;overflow-x:auto;gap:5px;padding-bottom:12px}nav button{white-space:nowrap}.heading h1{font-size:22px}.counts{gap:6px}.count{padding:10px}.item{padding:13px}.item>div{min-width:130px}.panel{padding:13px}}`;
 const js=String.raw`"use strict";
 const $=id=>document.getElementById(id), root=$("content"), names={drafts:"Criar com IA",projects:"Projetos e vídeos",media:"Biblioteca local",narrations:"Narrações",ideas:"Ideias",localFiles:"Arquivos do PC",assets:"Arquivos cloud",jobs:"Fila de tarefas",usage:"Uso"};
 let page="drafts",offset=0,selection=null,automation={},online=false,knownJobs=null,polling=false;
@@ -13,13 +13,13 @@ const node=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!=null)n.te
 function button(txt,fn,cls="quiet"){const b=node("button",txt,cls);b.type="button";b.onclick=async()=>{b.disabled=true;try{$("status").textContent="";await fn()}catch(e){$("status").textContent=e.message}finally{b.disabled=false}};return b}
 async function api(path,opts={}){const r=await fetch("/api/v1"+path,{credentials:"same-origin",...opts});if(!r.ok){if(r.status===401){show(false);throw Error("Sessão expirada; entre novamente.")}const v=await r.json().catch(()=>({}));throw Error(v.error||"HTTP "+r.status)}return r.json()}
 const send=(path,method,body)=>api(path,{method,headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-function show(active){$("login").hidden=active;$("workspace").hidden=!active;$("logout").hidden=!active;if(!active){$("connection").textContent="Não autenticado";root.replaceChildren();$("password").value="";knownJobs=null;$("activity").hidden=true;$("jobNotice").hidden=true}}
+function show(active){$("login").hidden=active;$("workspace").hidden=!active;$("logout").hidden=!active;if(!active){stopAudio();$("connection").textContent="Não autenticado";root.replaceChildren();$("password").value="";knownJobs=null;$("activity").hidden=true;$("jobNotice").hidden=true}}
 function field(parent,label,type="input",value=""){const l=node("label",label),el=node(type);el.value=value??"";l.append(el);parent.append(l);return el}
 function details(parent,value){const d=node("details");d.append(node("summary","Dados completos"),node("pre",JSON.stringify(value,null,2)));parent.append(d)}
 function item(list,title,sub){const card=node("div",null,"item"),body=node("div");body.append(node("h3",title),node("p",sub));card.append(body);list.append(card);return card}
 async function refreshStatus(){const s=await api("/status");automation=s.automation||{};online=s.online;$("connection").textContent=s.online?(automation.personal?"PC · modo pessoal":"PC · supervisionado"):"PC offline";$("connection").classList.toggle("online",s.online);$("counts").replaceChildren();for(const [k,label] of [["drafts","Rascunhos"],["projects","Projetos"],["media","Mídias"]]){const c=node("div",null,"count");c.append(node("strong",s.counts[k]||0),node("small",label));$("counts").append(c)}}
 async function navigate(p){page=p;offset=0;selection=null;await render()}
-async function render(){selection=null;root.replaceChildren();$("heading").textContent=names[page];$("subtitle").textContent=page==="drafts"?"Roteiro → mídias → narração → montagem → publicar. A execução acontece no PC.":"Metadados disponíveis mesmo com o PC desligado. Arquivos exigem o PC conectado.";document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));await refreshStatus();
+async function render(){stopAudio();selection=null;root.replaceChildren();$("heading").textContent=names[page];$("subtitle").textContent=page==="drafts"?"Roteiro → mídias → narração → montagem → publicar. A execução acontece no PC.":"Metadados disponíveis mesmo com o PC desligado. Arquivos exigem o PC conectado.";document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));await refreshStatus();
  if(page==="localFiles")return renderLocalFiles();if(page==="assets")return renderAssets();if(page==="jobs")return renderJobs();if(page==="usage"){const v=await api("/usage/main").catch(()=>null);root.append(node("pre",v?JSON.stringify(v.summary,null,2):"Ainda sem dados de uso."));return}
  if(page==="drafts")root.append(button("Novo projeto",createDraft,"button"));
  if(page==="ideas")root.append(button("Nova ideia",createIdea,"button"));
@@ -48,7 +48,7 @@ function showJob(container,j,controls=false){
   const bar=node("progress");bar.max=100;if(Number.isFinite(value)){bar.value=Math.max(0,Math.min(100,value));c.firstChild.append(node("p",Math.round(bar.value)+"%"+(sp?" desta etapa":"")))}else bar.removeAttribute("value");c.firstChild.append(bar);
  }
  if(controls&&j.kind==="media_download"&&j.status==="running")c.append(button("Cancelar",async()=>{if(confirm("Cancelar este download local?"))queued(await send("/jobs/"+j.id+"/cancel","POST",{}))},"danger"));
- if(controls&&["error","rejected"].includes(j.status)&&["media_download","narration","prepare","render","timeline_edit","mark_ready","preview"].includes(j.kind))c.append(button("Tentar novamente",async()=>{if(confirm("Repetir esta tarefa? Narração e montagem podem consumir créditos novamente."))queued(await send("/jobs/"+j.id+"/retry","POST",{}))}));
+ if(controls&&["error","rejected"].includes(j.status)&&["media_download","narration","prepare","render","timeline_edit","mark_ready","preview","caption_edit"].includes(j.kind))c.append(button("Tentar novamente",async()=>{if(confirm("Repetir esta tarefa? Narração e montagem podem consumir créditos novamente."))queued(await send("/jobs/"+j.id+"/retry","POST",{}))}));
  const project=j.result?.project_id,draft=j.result?.draft_id;
  if(project||draft)c.append(button("Abrir resultado",()=>openRecord(project?"projects":"drafts",project||draft)));
 }
@@ -66,28 +66,119 @@ async function pollJobs(){
 }
 function numeric(parent,label,row,key,nullable=false){
  const input=field(parent,label,"input",row[key]??"");input.type="number";input.step=".01";input.min="0";
- input.onchange=()=>{row[key]=input.value===""&&nullable?null:Number(input.value)};
+ input.oninput=()=>{row[key]=input.value===""&&nullable?null:Number(input.value)};return input;
 }
+let activeAudio=null;
+function stopAudio(){
+ if(!activeAudio)return;
+ const a=activeAudio;activeAudio=null;clearInterval(a.timer);a.player.pause();a.player.removeAttribute("src");a.player.load();a.playButton.textContent=a.label;a.status.textContent="Reprodução encerrada.";
+}
+function segmentPlayer(parent,source,range,label="Ouvir trecho"){
+ if(!source||!(/^[a-f0-9-]{36}$/i.test(source.id)))return;
+ const box=node("div",null,"segment-player"),actions=node("div",null,"actions"),status=node("p","", "muted"),progress=node("progress");progress.max=1;progress.value=0;
+ const loop=node("input");loop.type="checkbox";const loopLabel=node("label","Repetir","check");loopLabel.prepend(loop);
+ const play=node("button",label,"quiet");play.type="button";
+ play.onclick=()=>{
+  if(activeAudio?.playButton===play){stopAudio();play.textContent=label;return}
+  stopAudio();
+  const [start,end]=range();
+  if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<=start){status.textContent="Informe início e fim válidos.";return}
+  const player=new Audio();player.preload="metadata";player.muted=true;
+  const state={player,playButton:play,status,label,timer:null};activeAudio=state;
+  const current=()=>activeAudio===state;
+  function fail(message){if(!current())return;stopAudio();play.textContent=label;status.textContent=message;}
+  function seek(){if(!current())return;try{player.currentTime=start;}catch{fail("Não foi possível acessar este ponto do áudio.");}}
+  player.onloadedmetadata=()=>{if(!current())return;if(!Number.isFinite(player.duration)||end>player.duration+.03){fail("O trecho ultrapassa a duração da fonte.");return}seek()};
+  player.onseeked=()=>{if(current()&&Math.abs(player.currentTime-start)<.2)player.muted=false};
+  function tick(){
+   if(!current())return;
+   const t=player.currentTime;
+   if(!player.seeking&&player.readyState>=2&&t>=start-.03&&t<end)player.muted=false;
+   progress.value=Math.max(0,Math.min(1,(t-start)/(end-start)));
+   if(!player.seeking&&t>=end-.015){
+    player.muted=true;
+    if(loop.checked){seek();if(player.paused)player.play().catch(()=>fail("Toque novamente para continuar."))}
+    else{stopAudio();play.textContent=label;progress.value=1;status.textContent="Trecho concluído."}
+    return;
+   }
+   if(!player.muted)status.textContent=t.toFixed(2)+" / "+end.toFixed(2)+" s";
+  }
+  player.onerror=()=>fail("Áudio indisponível. Confira se o PC está ligado e o acesso remoto ativado.");
+  player.onended=()=>{if(!current())return;if(loop.checked){seek();player.play().catch(()=>fail("Toque novamente para continuar."))}else{stopAudio();play.textContent=label;progress.value=1;status.textContent="Trecho concluído."}};
+  player.ontimeupdate=tick;state.timer=setInterval(tick,25);
+  player.src="/api/v1/local-files/project_audio/"+encodeURIComponent(source.id);
+  try{player.currentTime=start}catch{}
+  play.textContent="Parar";status.textContent="Carregando áudio do PC…";progress.value=0;
+  // Call play in the user's click handler (including on iOS). Keep muted until seek finishes.
+  player.play().catch(()=>fail("Não foi possível iniciar. Confira o acesso remoto ao PC e tente novamente."));
+ };
+ actions.append(play,loopLabel);box.append(actions,progress,status);parent.append(box);
+}
+function captionEditor(panel,v,edit){
+ if(!v.caption_settings)return;
+ const settings=JSON.parse(JSON.stringify(v.caption_settings)),isQuiz=v.video_type==="quiz";
+ const p=node("details",null,"caption-editor");p.open=true;p.append(node("summary","Estilo de legenda"));
+ const preview=node("div",null,"caption-example"),sample=node("div",null,"caption-sample"),word=node("span"),rest=node("span"," conta uma história");
+ word.textContent="Cada música";sample.append(word,rest);preview.append(sample);
+ const controls=node("div",null,"cutrow");
+ function select(label,key,options){
+  const el=field(controls,label,"select");for(const [value,name] of options)el.append(new Option(name,value));el.value=settings[key];el.onchange=()=>{settings[key]=el.value;change()};return el;
+ }
+ function toggle(label,key){const l=node("label",label,"check"),el=node("input");el.type="checkbox";el.checked=!!settings[key];l.prepend(el);controls.append(l);el.onchange=()=>{settings[key]=el.checked;change()};return el}
+ const modes=[["classic","Clássico"],["karaoke","Karaokê"],["highlight","Destaque"],["pop","Pop"],["word","Palavra por palavra"]];
+ function paint(){
+  const mode=isQuiz?(settings.karaoke?"karaoke":"classic"):settings.mode;
+  sample.className="caption-sample "+(settings.position||"bottom")+" "+mode;
+  sample.hidden=isQuiz&&!settings.captions;
+  sample.style.fontFamily=settings.font||"Arial";
+  sample.style.fontSize=((settings.size||56)/2.4)+"px";
+  word.style.color=mode==="classic"?"#ffffff":settings.highlight||"#aa91ff";
+  rest.hidden=mode==="word";
+  preview.dataset.theme=isQuiz?settings.theme:"default";
+ }
+ function change(){edit.caption_settings={...settings};paint()}
+ if(isQuiz){
+  toggle("Exibir legendas", "captions");toggle("Karaokê", "karaoke");
+  select("Tema do quiz","theme",[["rock","Rock"],["arcade","Arcade"],["minimal","Minimalista"]]);
+  p.append(node("p","As opções seguem o motor de quiz configurado no Studio PC.","muted"));
+ }else{
+  select("Narração","mode",modes);select("Música","music_mode",[["follow","Igual à narração"],...modes]);
+  select("Fonte","font",["Arial","Verdana","Tahoma"].map(x=>[x,x]));select("Posição","position",[["bottom","Inferior"],["middle","Central"],["top","Superior"]]);
+  for(const [k,title,min,max] of [["size","Tamanho",36,82],["words_per_group","Palavras por grupo",2,8]]){
+   const input=field(controls,title,"input",settings[k]);input.type="number";input.min=min;input.max=max;input.step=1;input.onchange=()=>{settings[k]=Math.max(min,Math.min(max,Math.round(Number(input.value)||min)));input.value=settings[k];change()};
+  }
+  const color=field(controls,"Cor de destaque","input",settings.highlight);color.type="color";color.oninput=()=>{settings.highlight=color.value;change()};
+ }
+ p.append(controls,preview,node("p","Prévia visual aproximada. Salve a montagem para aplicar as configurações no motor local.","muted"));panel.append(p);paint();
+}
+
 function timelineEditor(p,v){
  if(!["ready","done"].includes(v.status))return;
  const panel=node("section");p.append(panel);panel.append(node("h3","Montagem sincronizada"));
  const edit=v.edit?JSON.parse(JSON.stringify(v.edit)):v.timeline?{timeline:JSON.parse(JSON.stringify(v.timeline))}:null;
  if(!edit){panel.append(node("p","Aguarde a preparação ou atualização do PC."));return;}
- let sourceShift=false;
+ captionEditor(panel,v,edit);
+ const sources=v.audio_sources||{};if(!v.audio_sources&&!v.caption_settings)panel.append(node("p","Atualize o Studio PC e sincronize para ouvir os trechos e configurar legendas.","muted"));
+ let sourceShift=false,shiftCheck;
  if(edit.timeline){
   for(const [i,s] of edit.timeline.segments.entries()){
    const c=node("div",null,"timelineCard");c.append(node("strong",(i+1)+" · "+(s.type==="music"?"Música "+(s.music_track||"A"):"Narração")+" · "+(s.output_start??"")+" – "+(s.output_end??"")+" s"));
-   const r=node("div",null,"cutrow");numeric(r,"Origem início (s)",s,"start");numeric(r,"Origem fim (s)",s,"end");numeric(r,"Fundo musical (s)",s,"music_start");c.append(r);
+   const r=node("div",null,"cutrow");const begin=numeric(r,"Origem início (s)",s,"start"),finish=numeric(r,"Origem fim (s)",s,"end"),bed=numeric(r,"Fundo musical (s)",s,"music_start");c.append(r);
+   const src=sources[s.type==="music"?(s.music_track||"A"):"narration"];
+   segmentPlayer(c,src,()=>[s.start,s.end],s.type==="music"?"Ouvir trecho":"Ouvir narração");
+   if(s.type==="narration")segmentPlayer(c,sources[s.music_track||"A"],()=>[s.music_start,s.music_start+(s.output_end-s.output_start||s.end-s.start)],"Ouvir fundo musical");
+   if(src){const fine=node("div",null,"actions");for(const d of [-.5,-.1,.1,.5])fine.append(button((d>0?"+":"")+d+" s",async()=>{stopAudio();const shift=Math.max(-s.start,d);s.start=Math.round((s.start+shift)*1000)/1000;s.end=Math.round((s.end+shift)*1000)/1000;if(s.type==="music")s.music_start=s.start;begin.value=s.start;finish.value=s.end;bed.value=s.music_start;sourceShift=true;if(shiftCheck)shiftCheck.checked=true}));c.append(fine)}
+
    if(s.captions?.length){const d=node("details");d.append(node("summary","Legendas do segmento"));for(const cue of s.captions){const f=field(d,"Legenda","input",cue.text);f.oninput=()=>cue.text=f.value;if(cue.translation_pt!=null){const t=field(d,"Tradução","input",cue.translation_pt);t.oninput=()=>cue.translation_pt=t.value}}c.append(d)}
    panel.append(c);
   }
-  const label=node("label","Ajuste manual de origem mantendo os tempos de saída","check"),check=node("input");check.type="checkbox";check.onchange=()=>sourceShift=check.checked;label.prepend(check);panel.append(label);
- }else if(edit.tracks){for(const t of edit.tracks){const c=node("div",null,"timelineCard"),r=node("div",null,"cutrow");c.append(node("strong",t.track_id+" · "+(t.title||"")));numeric(r,"Duração (s)",t,"duration");numeric(r,"Início áudio (s)",t,"source_start",true);numeric(r,"Início vídeo (s)",t,"clip_start",true);c.append(r);panel.append(c)}}
- else if(edit.cuts){for(const [key,t] of Object.entries(edit.cuts)){const c=node("div",null,"timelineCard"),r=node("div",null,"cutrow");c.append(node("strong",key+" · "+t.asset));numeric(r,"Início (s)",t,"start");numeric(r,"Duração (s)",t,"length");numeric(r,"Pausa (s)",t,"hold",true);c.append(r);panel.append(c)}}
- panel.append(button("Salvar cortes no PC",async()=>queued(await send("/timeline","POST",{id:v.id,revision:v.revision,edit:{...edit,source_shift:sourceShift}})),"button"),button("Gerar prévia da montagem salva",async()=>{if(confirm("Gerar prévia completa no PC (pode demorar tanto quanto uma renderização)? Salve os cortes antes."))queued(await send("/preview","POST",{id:v.id,revision:v.revision}))}));
+  const label=node("label","Ajuste manual de origem mantendo os tempos de saída","check"),check=node("input");check.type="checkbox";shiftCheck=check;check.checked=sourceShift;check.onchange=()=>sourceShift=check.checked;label.prepend(check);panel.append(label);
+ }else if(edit.tracks){for(const t of edit.tracks){const c=node("div",null,"timelineCard"),r=node("div",null,"cutrow");c.append(node("strong",t.track_id+" · "+(t.title||"")));numeric(r,"Duração (s)",t,"duration");numeric(r,"Início áudio (s)",t,"source_start",true);numeric(r,"Início vídeo (s)",t,"clip_start",true);c.append(r);segmentPlayer(c,sources[t.track_id],()=>[t.source_start,t.source_start+t.duration]);panel.append(c)}}
+ else if(edit.cuts){for(const [key,t] of Object.entries(edit.cuts)){const c=node("div",null,"timelineCard"),r=node("div",null,"cutrow");c.append(node("strong",key+" · "+t.asset));numeric(r,"Início (s)",t,"start");numeric(r,"Duração (s)",t,"length");numeric(r,"Pausa (s)",t,"hold",true);c.append(r);segmentPlayer(c,sources[t.asset],()=>[t.start,t.start+t.length]);panel.append(c)}}
+ panel.append(button("Salvar cortes e legendas no PC",async()=>queued(await send("/timeline","POST",{id:v.id,revision:v.revision,edit:{...edit,source_shift:sourceShift}})),"button"),button("Gerar prévia da montagem salva",async()=>{if(confirm("Gerar prévia completa no PC (pode demorar tanto quanto uma renderização)? Salve os cortes antes."))queued(await send("/preview","POST",{id:v.id,revision:v.revision}))}));
 }
 
-async function openRecord(collection,id){const v=await api("/"+collection+"/"+id);page=collection;selection={collection,id};$("activity").hidden=true;$("heading").textContent=names[collection];root.replaceChildren(button("Voltar",render));const p=node("div",null,"panel");root.append(p);p.append(node("h2",v.title||id),node("p",v.sync_state||v.status||"Registro cloud"));
+async function openRecord(collection,id){stopAudio();const v=await api("/"+collection+"/"+id);page=collection;selection={collection,id};$("activity").hidden=true;$("heading").textContent=names[collection];root.replaceChildren(button("Voltar",render));const p=node("div",null,"panel");root.append(p);p.append(node("h2",v.title||id),node("p",v.sync_state||v.status||"Registro cloud"));
  if(collection==="drafts"){const steps=node("div",null,"steps");for(const [i,k] of ["Roteiro","Mídias","Narração","Montagem"].entries())steps.append(node("span",(i+1)+". "+k,"step"+((i===0&&!v.wizard_step)||(["plan","media","voice","assembly"].indexOf(v.wizard_step)===i)?" current":"")));p.append(steps);if(!automation.production_version)p.append(node("p","Atualize o Studio PC para liberar downloads, edição e prévias remotas."));
  const desc=field(p,"Descrição e hashtags","textarea",v.description||v.plan?.description||"");let script,voice;if(["meaning","sample"].includes(v.kind)){script=field(p,"Roteiro","textarea",v.script||v.plan?.script||"");voice=field(p,"Narração limpa","textarea",v.narration||v.plan?.narration||"")}
  p.append(button("Salvar edição",async()=>{const patch={revision:v.cloud_revision};if(desc.value!==(v.description||v.plan?.description||""))patch.description=desc.value;if(script&&script.value!==(v.script||v.plan?.script||""))patch.script=script.value;if(voice&&voice.value!==(v.narration||v.plan?.narration||""))patch.narration=voice.value;if(Object.keys(patch).length===1)throw Error("Nenhuma alteração.");await send("/drafts/"+id,"PATCH",patch);await openRecord(collection,id)},"button"));

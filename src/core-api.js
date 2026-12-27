@@ -58,7 +58,7 @@ export async function serve(req,env){
  const control=path.match(/^\/jobs\/([a-f0-9-]{36})\/(retry|cancel)$/i);
  if(control&&req.method==="POST"){
   const j=await store.get(env.DB,control[1]);if(!j)return store.json({error:"Tarefa não encontrada."},404);
-  if(control[2]==="retry"&&["error","rejected"].includes(j.status)&&["media_download","narration","prepare","render","timeline_edit","mark_ready","preview"].includes(j.kind))
+  if(control[2]==="retry"&&["error","rejected"].includes(j.status)&&["media_download","narration","prepare","render","timeline_edit","mark_ready","preview","caption_edit"].includes(j.kind))
    return store.json(await store.queueOnce(env.DB,j.kind,j.title,j.payload),202);
   if(control[2]==="cancel"&&j.kind==="media_download"&&j.status==="running")
    return store.json(await store.queueOnce(env.DB,"cancel_media","Cancelar download",{task_id:j.id}),202);
@@ -82,7 +82,16 @@ export async function serve(req,env){
   if(!v||!Number.isInteger(a.revision)||a.revision!==v.revision||!["ready","done"].includes(v.status)||!a.edit||typeof a.edit!=="object")return store.json({error:"Montagem indisponível ou revisão mudou."},409);
   const type=v.video_type;const edit=type==="quiz"?{cuts:a.edit.cuts}:type==="ranking"?{tracks:a.edit.tracks}:{timeline:a.edit.timeline,source_shift:a.edit.source_shift===true};
   if(Object.values(edit).some(x=>x===undefined))return store.json({error:"Edição incompleta."},400);
-  return store.json(await store.queueOnce(env.DB,"timeline_edit","Salvar montagem",{id:v.id,revision:a.revision,edit}),202);
+  let kind="timeline_edit";
+  if(a.edit.caption_settings!==undefined){
+   const c=a.edit.caption_settings,modes=["classic","karaoke","highlight","pop","word"];
+   if(!v.caption_settings||!c||typeof c!=="object"||Array.isArray(c)||type==="ranking")return store.json({error:"Configurações de legenda indisponíveis. Atualize o PC."},409);
+   if(type==="quiz"){
+    if(Object.keys(c).some(k=>!["captions","karaoke","theme","renderer"].includes(k))||typeof c.captions!=="boolean"||typeof c.karaoke!=="boolean"||!["rock","arcade","minimal"].includes(c.theme)||!["motion","cards"].includes(c.renderer))return store.json({error:"Estilo de quiz inválido."},400);
+   }else if(Object.keys(c).some(k=>!["mode","music_mode","font","size","position","highlight","words_per_group"].includes(k))||!modes.includes(c.mode)||!["follow",...modes].includes(c.music_mode)||!["Arial","Verdana","Tahoma"].includes(c.font)||!["bottom","middle","top"].includes(c.position)||!/^#[0-9a-f]{6}$/i.test(c.highlight)||!Number.isInteger(c.size)||c.size<36||c.size>82||!Number.isInteger(c.words_per_group)||c.words_per_group<2||c.words_per_group>8)return store.json({error:"Estilo de legenda inválido."},400);
+   edit.caption_settings=c;kind="caption_edit";
+  }
+  return store.json(await store.queueOnce(env.DB,kind,"Salvar montagem",{id:v.id,revision:a.revision,edit}),202);
  }
  if(path==="/wizard/bind"&&req.method==="POST"){
   const a=await store.parse(req,24000),v=await core.get(env.DB,"drafts",a.id);

@@ -98,6 +98,15 @@ try{
  r=await post("/api/v1/preview",{id:projectId,revision:6},web);assert.equal(r.status,409);
  r=await post("/api/v1/preview",{id:projectId,revision:7},web);assert.equal(r.status,202);
  r=await post("/api/v1/timeline",{id:projectId,revision:7,edit:{timeline:{segments:[],notes:""}}},web);assert.equal(r.status,202);
+ const settings={mode:"pop",music_mode:"karaoke",font:"Arial",size:56,position:"bottom",highlight:"#aa91ff",words_per_group:5};
+ r=await post("/sync/core/import",{projects:[{id:projectId,title:"Synthetic",status:"ready",revision:8,video_type:"meaning",caption_settings:settings,audio_sources:{A:{id:randomUUID(),mime:"audio/wav",title:"Synthetic"}}}]},sync);assert.equal(r.status,200);
+ const editPayload={id:projectId,revision:8,edit:{timeline:{segments:[],notes:""},caption_settings:settings}};
+ r=await post("/api/v1/timeline",{...editPayload,edit:{...editPayload.edit,caption_settings:{...settings,size:1000}}},web);assert.equal(r.status,400);
+ r=await post("/api/v1/timeline",editPayload,web);assert.equal(r.status,202,await r.clone().text());const caption=await r.json();assert.equal(caption.kind,"caption_edit");
+ r=await get("/sync/pull?core=3",{headers:sync});assert.ok(!(await r.json()).tasks.some(t=>t.id===caption.id));
+ r=await get("/sync/pull?core=4",{headers:sync});assert.ok((await r.json()).tasks.some(t=>t.id===caption.id&&t.payload.edit.caption_settings.mode==="pop"));
+ r=await get("/api/v1/projects/"+projectId,{headers:web});assert.equal((await r.json()).caption_settings.mode,"pop");
+ console.log("PASS v4 caption validation, sync, metadata, legacy worker exclusion");
  console.log("PASS v3 production authorization, deduplication, progress, cancellation, retry, timeline and preview revision");
  // Studio Web is public HTML only, its private data and R2 are authenticated.
  r=await get("/studio");assert.equal(r.status,200);assert.ok((await r.text()).includes("Studio"));
@@ -137,7 +146,7 @@ try{
   if(d.op==="open"){
    if(d.file_id!==liveId){ws.send(JSON.stringify({op:"error",id:d.id,status:404}));return}
    const [start,end]=d.range?[100,700000]:[0,content.length-1];transfers.set(d.id,{pos:start,end});
-   ws.send(JSON.stringify({op:"meta",id:d.id,mime:"video/mp4",name:"ficticio.mp4",size:content.length,start,end}));
+   ws.send(JSON.stringify({op:"meta",id:d.id,mime:d.kind==="project_audio"?"audio/wav":"video/mp4",name:d.kind==="project_audio"?"synthetic.wav":"ficticio.mp4",size:content.length,start,end}));
   }
   if(d.op==="read"){const x=transfers.get(d.id),b=content.subarray(x.pos,x.pos+d.limit);x.pos+=b.length;ws.send(Buffer.concat([Buffer.from(d.id),b]));}
   if(d.op==="close")transfers.delete(d.id);
@@ -146,6 +155,7 @@ try{
  r=await get("/api/v1/local-files",{headers:web});assert.equal(r.status,200);const files=await r.json();assert.equal(files.items[0].id,liveId);assert.equal(files.items[0].path,undefined);
  r=await get("/api/v1/local-files/video/"+liveId+"?download=1",{headers:web});assert.equal(r.status,200);assert.match(r.headers.get("content-disposition"),/^attachment/);assert.deepEqual(Buffer.from(await r.arrayBuffer()),content);
  r=await get("/api/v1/local-files/video/"+liveId,{headers:{...web,Range:"bytes=100-700000"}});assert.equal(r.status,206);assert.equal(r.headers.get("content-range"),"bytes 100-700000/900000");assert.deepEqual(Buffer.from(await r.arrayBuffer()),content.subarray(100,700001));
+ r=await get("/api/v1/local-files/project_audio/"+liveId,{headers:{...web,Range:"bytes=100-700000"}});assert.equal(r.status,206);assert.equal(r.headers.get("content-type"),"audio/wav");assert.deepEqual(Buffer.from(await r.arrayBuffer()),content.subarray(100,700001));
  r=await get("/api/v1/local-files/video/"+randomUUID(),{headers:web});assert.equal(r.status,404);
  r=await get("/api/v1/local-files/video/"+liveId,{headers:{...web,Range:"bytes=0-1,3-4"}});assert.equal(r.status,416);
  ws.close();await new Promise(resolve=>setTimeout(resolve,100));
