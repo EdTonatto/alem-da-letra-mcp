@@ -6,10 +6,12 @@ import * as db from './store.js';
 import * as covers from './covers.js';
 import * as core from './core.js';
 import * as coreApi from './core-api.js';
+import * as assets from './assets.js';
+import {web} from './web.js';
 import { contracts } from './contracts.js';
 import formats from './skill-formats.json';
 const origin="https://alem-da-letra-mcp.edtonatto.workers.dev";
-const version="0.4.0";
+const version="0.5.0";
 const ownerKey=async env=>Array.from(await db.digest(env.OWNER_PASSWORD||"")).map(x=>x.toString(16).padStart(2,"0")).join("");
 const textResult=x=>({content:[{type:"text",text:JSON.stringify(x)}]});
 const ro={readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false};
@@ -46,7 +48,11 @@ function tools(env,authorized){
  register("render_video","Solicita revisão/renderização local de um projeto existente. O usuário confirma no Studio.",z.object({id}),a=>queue("render","Renderizar vídeo",a),true);
  register("prepare_cover","Enfileira briefing de capa original vinculada a um projeto. Sem gerar imagem nesta ferramenta.",z.object({id,brief:z.string().min(5).max(4000)}),a=>queue("cover","Capa de publicação",a),true);
  register("upload_cover_chunk","Envia uma parte base64 de arquivo de capa original já disponível, sem buscar URLs. Gere UUID upload_id, use o mesmo draft_id, numere de 0, até 32 partes de 64000 caracteres base64 cada; máximo 1,5 MB de imagem PNG/JPG/WebP. Depois chame attach_cover com SHA-256 dos bytes completos.",z.object({upload_id:id,draft_id:id,index:z.number().int().min(0).max(31),total:z.number().int().min(1).max(32),data:z.string().min(4).max(64000)}),async a=>{await db.ready(env.DB);return covers.put(env.DB,a)},true);
- register("attach_cover","Valida e enfileira a capa original já enviada para o rascunho, inclusive com PC desligado. SHA-256 hexadecimal dos bytes completos. Não gera imagem nem publica.",z.object({upload_id:id,draft_id:id,sha256:z.string().regex(/^[a-f0-9]{64}$/)}),async a=>{await db.ready(env.DB);return covers.finish(env.DB,a)},true);
+ register("attach_cover","Valida e enfileira a capa original já enviada para o rascunho, inclusive com PC desligado. SHA-256 hexadecimal dos bytes completos. Não gera imagem nem publica.",z.object({upload_id:id,draft_id:id,sha256:z.string().regex(/^[a-f0-9]{64}$/)}),async a=>{await db.ready(env.DB);const task=await covers.finish(env.DB,a);let stored=false;
+ if(env.ASSETS&&["pending","awaiting_approval"].includes(task.status)){try{stored=await assets.saveMcpCover(env,a.upload_id,a.draft_id,await covers.read(env.DB,a.upload_id))}catch{}}
+ return {...task,cloud_asset:stored}},true);
+ register("list_cloud_assets","Lista arquivos privados explicitamente enviados ao R2; não retorna links públicos.",z.object({}),async()=>({storage:await assets.status(env),items:await assets.list(env)}));
+ register("import_cloud_asset","Solicita importação local de arquivo autorizado; requer aprovação no Studio.",z.object({id}),async({id})=>assets.requestImport(env,id),true);
  register("list_jobs","Lista fila remota e resultados.",z.object({}),async()=> (await tasks()).map(({payload,...r})=>r));
  register("get_job_status","Consulta tarefa remota pelo ID.",z.object({id}),async({id})=>{await db.ready(env.DB);return await db.get(env.DB,id)||{found:false};});
  return s;
@@ -56,7 +62,16 @@ async function sync(req,env){
  if(!await db.equal(token,env.STUDIO_SYNC_TOKEN))return db.json({error:"Não autorizado"},401);
  await db.ready(env.DB);
  const path=new URL(req.url).pathname;
- if(path==="/sync/pull"&&req.method==="GET")return db.json({tasks:await db.list(env.DB,true,new URL(req.url).searchParams.get("core")==="1"),core_version:1});
+ if(path==="/sync/pull"&&req.method==="GET")return db.json({tasks:await db.list(env.DB,true,["1","2"].includes(new URL(req.url).searchParams.get("core")),new URL(req.url).searchParams.get("core")==="2"),core_version:1,asset_version:1,storage:!!env.ASSETS});
+ if(path==="/sync/assets/status"&&req.method==="GET")return db.json(await assets.status(env));
+ if(path==="/sync/assets"&&req.method==="POST")return db.json(await assets.begin(env,await db.parse(req,12000)));
+ const file=path.match(/^\/sync\/assets\/([a-f0-9-]{36})(?:\/(parts\/([0-9]+)|finish|file))?$/i);
+ if(file){await assets.ready(env);const [,id,op,part]=file;
+  if(req.method==="PUT"&&part)return db.json(await assets.part(env,id,Number(part),req));
+  if(req.method==="POST"&&op==="finish")return db.json(await assets.finish(env,id));
+  if(req.method==="GET"&&op==="file")return assets.download(env,id);
+  if(req.method==="DELETE"&&!op)return db.json(await assets.remove(env,id));
+ }
  if(path==="/sync/snapshot"&&req.method==="POST"){const v=await db.parse(req);await db.saveSnapshot(env.DB,v);await core.ready(env.DB);if(new URL(req.url).searchParams.get("core")!=="1")await core.ingestSnapshot(env.DB,v);return db.json({ok:true});}
  if(path==="/sync/core/import"&&req.method==="POST"){await core.ready(env.DB);return db.json(await core.ingest(env.DB,await db.parse(req,700000)));}
  if(path==="/sync/result"&&req.method==="POST"){const v=await db.parse(req,20000);const result=await db.transition(env.DB,v.id,v.status,v.result);if(result.kind==="cover_asset"&&["done","rejected"].includes(result.status))await covers.cleanup(env.DB,result.id);return db.json(result);}
@@ -103,6 +118,7 @@ const diagnostic=createMcpHandler(()=>tools(null,false));
 export default {async fetch(req,env,ctx){
  const path=new URL(req.url).pathname;
  if(req.method==="GET"&&(path==="/"||path==="/health"))return db.json({ok:true,service:"alem-da-letra-mcp",version,mode:env.OAUTH_KV&&env.OWNER_PASSWORD?.length>=32?"oauth":"diagnostic-only"});
+ if(req.method==="GET"&&(path==="/studio"||path==="/studio/"||path==="/studio/app.js"||path==="/studio/style.css"))return web(path);
  if(path==="/api/v1"||path.startsWith("/api/v1/")){try{return await coreApi.serve(req,env)}catch(e){return db.json({error:e instanceof core.CoreError?e.message:"Falha na operação cloud."},e instanceof core.CoreError?e.status:400);}}
  if(path.startsWith("/sync/")){try{return await sync(req,env)}catch(e){return db.json({error:"Falha de sincronização"},400);}}
  if(!env.OAUTH_KV||!env.OWNER_PASSWORD||env.OWNER_PASSWORD.length<32){

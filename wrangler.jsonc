@@ -13,6 +13,8 @@
     }
   ],
   "workers_dev": true,
+  // After provisioning the private R2 bucket, add:
+  // "r2_buckets": [{"binding": "ASSETS", "bucket_name": "alem-da-letra-assets"}],
   "kv_namespaces": [
     {
       "binding": "OAUTH_KV",

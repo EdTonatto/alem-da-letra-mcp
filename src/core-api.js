@@ -1,5 +1,6 @@
 import * as store from './store.js';
 import * as core from './core.js';
+import * as assets from './assets.js';
 const ORIGIN="https://alem-da-letra-mcp.edtonatto.workers.dev";
 const COOKIE="__Secure-studio_session",TTL=86400;
 const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
@@ -40,6 +41,31 @@ export async function serve(req,env){
  if(!session)return store.json({error:"Sessão inválida ou expirada."},401);
  if(path==="/session"&&req.method==="DELETE"){await env.DB.prepare("DELETE FROM core_sessions WHERE token_hash=?").bind(session).run();return jsonCookie({authenticated:false},"",200,0);}
  if(path==="/session"&&req.method==="GET")return store.json({authenticated:true});
+ if(path==="/assets/status"&&req.method==="GET")return store.json(await assets.status(env));
+ if(path==="/assets"&&req.method==="GET")return store.json({items:await assets.list(env)});
+ if(path==="/assets"&&req.method==="POST")return store.json(await assets.begin(env,await store.parse(req,12000)),201);
+ const file=path.match(/^\/assets\/([a-f0-9-]{36})(?:\/(parts\/([0-9]+)|finish|file|import))?$/i);
+ if(file){await assets.ready(env);const [,id,op,part]=file;
+  if(req.method==="PUT"&&part)return store.json(await assets.part(env,id,Number(part),req));
+  if(req.method==="POST"&&op==="finish")return store.json(await assets.finish(env,id));
+  if(req.method==="POST"&&op==="import")return store.json(await assets.requestImport(env,id),202);
+  if(req.method==="GET"&&op==="file")return assets.download(env,id);
+  if(req.method==="DELETE"&&!op)return store.json(await assets.remove(env,id));
+ }
+ if(path==="/jobs"&&req.method==="GET")return store.json({items:(await store.list(env.DB)).map(({payload,...r})=>r)});
+ if(path==="/wizard/bind"&&req.method==="POST"){
+  const a=await store.parse(req,24000),v=await core.get(env.DB,"drafts",a.id);
+  if(!v||!a.revision||a.revision!==v.local_revision||!["media","voice","assembly"].includes(a.step)||!a.media||typeof a.media!=="object"||Array.isArray(a.media)||Object.keys(a.media).length>60)return store.json({error:"Rascunho mudou ou ainda não sincronizou."},409);
+  const ids=new Set((v.tracks||[]).map(t=>t.id));
+  for(const [track,id] of Object.entries(a.media)){if(!ids.has(track)||typeof id!=="string"||!(await core.get(env.DB,"media",id)))return store.json({error:"Mídia não localizada."},400);}
+  if(a.narration_job&&!(await core.get(env.DB,"narrations",a.narration_job)))return store.json({error:"Narração não localizada."},400);
+  return store.json(await store.queue(env.DB,"wizard_bind","Conferir seleção do Wizard",{id:v.id,revision:a.revision,media:a.media,narration_job:a.narration_job||null,step:a.step}),202);
+ }
+ if(path==="/jobs"&&req.method==="POST"){
+  const a=await store.parse(req,12000),kind=a.kind,id=a.id;
+  if(!["narration","prepare","render"].includes(kind)||typeof id!=="string"||!await core.get(env.DB,kind==="render"?"projects":"drafts",id))return store.json({error:"Projeto ou operação inválida."},400);
+  return store.json(await store.queue(env.DB,kind,({narration:"Gerar narração",prepare:"Preparar montagem",render:"Renderizar vídeo"})[kind],{id}),202);
+ }
  if(path==="/status"&&req.method==="GET"){const snap=await store.snapshot(env.DB);return store.json({core_version:1,online:snap.online,updated:snap.updated,counts:await core.counts(env.DB)});}
  if(path==="/drafts"&&req.method==="POST")return store.json(await core.createProject(env.DB,await store.parse(req,150000)),201);
  if(path==="/ideas"&&req.method==="POST")return store.json(await core.createIdea(env.DB,await store.parse(req,12000)),201);

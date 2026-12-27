@@ -5,7 +5,7 @@ import {createHash,randomUUID} from 'node:crypto';
 const orig=os.networkInterfaces;
 try{orig()}catch{os.networkInterfaces=()=>({lo:[{address:"127.0.0.1",family:"IPv4",internal:true,netmask:"255.0.0.0",cidr:"127.0.0.1/8",mac:"00:00:00:00:00:00"}]})}
 const {Miniflare,convertV4MiniflareOptions}=await import('miniflare');
-const mf=new Miniflare(convertV4MiniflareOptions({publicUrl:"https://alem-da-letra-mcp.edtonatto.workers.dev",workers:[{modules:[{type:"ESModule",path:"test-wrapper.js",contents:"import app from \"./index.js\";\nexport default {fetch(request,env,ctx){const headers=new Headers(request.headers);headers.set(\"Host\",new URL(request.url).host);return app.fetch(new Request(request,{headers}),env,ctx)}}\n"},{type:"ESModule",path:"index.js",contents:fs.readFileSync("dist/index.js","utf8")}],compatibilityDate:"2026-12-26",compatibilityFlags:["nodejs_compat"],d1Databases:["DB"],kvNamespaces:["OAUTH_KV"],bindings:{OWNER_PASSWORD:"a".repeat(40),STUDIO_SYNC_TOKEN:"b".repeat(40)}}]}));
+const mf=new Miniflare(convertV4MiniflareOptions({publicUrl:"https://alem-da-letra-mcp.edtonatto.workers.dev",workers:[{modules:[{type:"ESModule",path:"test-wrapper.js",contents:"import app from \"./index.js\";\nexport default {fetch(request,env,ctx){const headers=new Headers(request.headers);headers.set(\"Host\",new URL(request.url).host);return app.fetch(new Request(request,{headers}),env,ctx)}}\n"},{type:"ESModule",path:"index.js",contents:fs.readFileSync("dist/index.js","utf8")}],compatibilityDate:"2026-12-26",compatibilityFlags:["nodejs_compat"],d1Databases:["DB"],r2Buckets:["ASSETS"],kvNamespaces:["OAUTH_KV"],bindings:{OWNER_PASSWORD:"a".repeat(40),STUDIO_SYNC_TOKEN:"b".repeat(40)}}]}));
 const base="https://alem-da-letra-mcp.edtonatto.workers.dev", redirect="https://chatgpt.com/connector_platform_oauth_redirect";
 const get=(path,options)=>mf.dispatchFetch(base+path,options);
 const post=(path,data,headers={},form=false)=>get(path,{method:"POST",headers:{"Content-Type":form?"application/x-www-form-urlencoded":"application/json",...headers},body:form?new URLSearchParams(data).toString():JSON.stringify(data),redirect:"manual"});
@@ -79,6 +79,32 @@ try{
  assert.equal((await rpc("get_project",{id:draft.id})).sync_state,"synced");
  r=await post("/sync/core/import",{drafts:[]},sync);assert.equal(r.status,200);
  assert.equal((await rpc("get_project",{id:draft.id})).description,"Nova descrição #teste");
+ // Studio Web is public HTML only, its private data and R2 are authenticated.
+ r=await get("/studio");assert.equal(r.status,200);assert.ok((await r.text()).includes("Studio"));
+ assert.equal((await get("/studio/app.js")).status,200);
+ assert.equal((await get("/api/v1/assets")).status,401);
+ r=await get("/api/v1/assets/status",{headers:web});assert.equal(r.status,200);assert.equal((await r.json()).enabled,true);
+ r=await get("/api/v1/assets/"+upload_id+"/file",{headers:web});assert.equal(r.status,200);assert.equal(createHash("sha256").update(Buffer.from(await r.arrayBuffer())).digest("hex"),sha256);
+ const bytes=Buffer.alloc(8*1024*1024+11,42);
+ r=await post("/api/v1/assets",{name:"ficticio.mp4",mime:"video/mp4",size:bytes.length,authorized:true},web);assert.equal(r.status,201);const asset=await r.json();
+ for(let i=0,pos=0;pos<bytes.length;i++,pos+=asset.chunk){const b=bytes.subarray(pos,pos+asset.chunk);r=await get("/api/v1/assets/"+asset.id+"/parts/"+(i+1),{method:"PUT",headers:{...web,"Content-Length":String(b.length)},body:b});assert.equal(r.status,200,await r.clone().text())}
+ r=await post("/api/v1/assets/"+asset.id+"/finish",{},web);assert.equal(r.status,200,await r.clone().text());assert.equal((await r.json()).status,"ready");
+ assert.equal((await get("/api/v1/assets/"+asset.id+"/file")).status,401);
+ r=await get("/sync/assets/"+asset.id+"/file",{headers:sync});assert.equal(r.status,200);assert.deepEqual(Buffer.from(await r.arrayBuffer()),bytes);
+ r=await post("/api/v1/assets/"+asset.id+"/import",{},web);assert.equal(r.status,202);const imp=await r.json();
+ r=await get("/sync/pull?core=1",{headers:sync});assert.ok(!(await r.json()).tasks.some(x=>x.id===imp.id));
+ r=await get("/sync/pull?core=2",{headers:sync});assert.ok((await r.json()).tasks.some(x=>x.id===imp.id));
+ r=await post("/api/v1/jobs",{kind:"narration",id:draft.id},web);assert.equal(r.status,202);assert.equal((await r.json()).status,"pending");
+ r=await get("/api/v1/assets/"+asset.id,{method:"DELETE",headers:web});assert.equal(r.status,200);
+ assert.equal((await get("/api/v1/assets/"+asset.id+"/file",{headers:web})).status,404);
+ // The web wizard can save a selection for local review, not execute work.
+ const mediaId=randomUUID();
+ r=await post("/sync/core/import",{drafts:[{...local,revision:"local3",tracks:[{id:"A",title:"Fictício"}]}],media:[{id:mediaId,title:"Mídia fictícia",status:"done",format:"mp4"}]},sync);assert.equal(r.status,200);
+ r=await post("/api/v1/wizard/bind",{id:draft.id,revision:"stale",media:{A:mediaId},step:"voice"},web);assert.equal(r.status,409);
+ r=await post("/api/v1/wizard/bind",{id:draft.id,revision:"local3",media:{A:mediaId},step:"voice"},web);assert.equal(r.status,202);const bind=await r.json();
+ r=await get("/sync/pull?core=1",{headers:sync});assert.ok(!(await r.json()).tasks.some(x=>x.id===bind.id));
+ r=await get("/sync/pull?core=2",{headers:sync});assert.ok((await r.json()).tasks.some(x=>x.id===bind.id));
+ console.log("PASS private multipart R2, MCP cover persistence, web auth, queue compatibility and deletion");
  console.log("PASS Cloud Core offline, private REST, optimistic revision, legacy compatibility, safe import");
  console.log("PASS private cover chunk transfer, hash, task, cleanup");
  console.log("PASS OAuth DCR+PKCE, unauthorized denial, authenticated MCP calls, D1 durable queue, terminal idempotence, snapshot");

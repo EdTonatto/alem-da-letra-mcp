@@ -37,3 +37,35 @@ tags, boards e usage. `POST /api/v1/drafts` e `/ideas` criam registros e tarefas
 roteiro e narração (os dois últimos somente significado/sample). A edição é
 aprovada no Studio. `DELETE /api/v1/session` encerra sessão. Sem CORS ou
 interface pública. O OAuth MCP e token de sincronização continuam separados.
+
+## Studio Web / Cloud Assets (0.5.0)
+
+Acesse `/studio` no mesmo domínio do Worker, e entre com a senha do proprietário.
+A interface exibe catálogo, rascunhos, seleção de mídias/narração, ideias,
+uso e fila. A criação aceita o JSON completo gerado pela skill. Solicitações
+de seleção, narração, montagem, renderização e importação exigem confirmação
+no PC; o editor de segmentos e a renderização continuam no Studio instalado.
+A sessão web não compartilha o token MCP nem grava a senha em localStorage.
+
+### Ativar R2 (opcional)
+
+1. No painel Cloudflare, abra **R2 Object Storage** e crie um bucket privado
+   chamado `alem-da-letra-assets`, classe Standard. A ativação da conta pode
+   pedir configuração de faturamento; leia os limites antes de confirmar.
+2. Não habilite domínio público ou r2.dev.
+3. Em Workers & Pages > alem-da-letra-mcp > Bindings, adicione um R2 bucket
+   com nome de variável **ASSETS**, selecionando o bucket recém-criado.
+4. Para preservar a configuração nos próximos deploys GitHub, acrescente
+   `"r2_buckets": [{"binding":"ASSETS","bucket_name":"alem-da-letra-assets"}]`
+   ao `wrangler.jsonc` (há um exemplo comentado). Faça deploy.
+5. Em `/studio` > Arquivos cloud, confirme que o armazenamento está conectado.
+
+Sem o binding, Studio Web, D1 e MCP continuam operacionais. R2 usa uploads
+multipart de 8 MiB, até 300 MiB por arquivo (20 MiB para imagens), com cota
+application-level de 1 GiB incluindo pendências. Esta cota reduz consumo mas
+não garante custo zero na conta Cloudflare. Arquivo não concluído pode ser
+excluído e reenviado; objetos e metadados não são públicos. O envio é
+explícito pelo navegador ou Studio local e exige autorização. Capas já
+transferidas pelo MCP também ficam no R2 quando conectado; o transporte D1
+anterior continua como fallback. A importação do R2 para a biblioteca aceita
+MP3/MP4 e capas associadas a rascunhos. WAV pode ser baixado manualmente.
