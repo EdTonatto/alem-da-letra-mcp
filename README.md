@@ -85,3 +85,7 @@ requisição) são suportados, até 1 GiB por arquivo e quatro sessões simultâ
 Quando desativado ou offline, o canal retorna indisponível, sem alterar o
 catálogo/metadados. Nenhuma porta de entrada é publicada no PC.
 A franquia gratuita dos Workers/Durable Objects é sujeita aos limites do plano.
+
+### Produção remota (0.7)
+O Studio PC v5.0.7 / Tauri v6.0.6 declara capacidade `core=3`. No PC, em Criar com IA → Integração ChatGPT/MCP, configure o modo pessoal e a voz/modelo HeyGen (opcionais) e habilite acesso remoto aos arquivos. A autorização continua sendo necessária para baixar mídias; nenhuma postagem social é automática. O modo supervisionado permanece padrão. Tarefas antigas aguardando aprovação local permanecem assim até decisão manual. 
+O Studio Web permite baixar mídias autorizadas dos links já cadastrados e verificar a seleção, gerar narração e montagem, editar cortes dos quatro formatos, solicitar uma prévia completa local separada do vídeo final, renderizar e marcar como pronto. As mídias, prévias e resultados ficam no PC, não no D1/R2. A sessão Web autenticada acompanha a fila em intervalos de 5 segundos; progresso numérico só aparece quando o motor reporta medidas reais. Cancelamento disponível para downloads ativos; repetir tarefas falhas requer confirmação (créditos podem ser consumidos). Uma prévia completa usa o mesmo motor de exportação e pode demorar tanto quanto o render final. A revisão fica inválida quando o projeto é alterado.

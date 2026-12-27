@@ -54,21 +54,50 @@ export async function serve(req,env){
   if(req.method==="GET"&&op==="file")return assets.download(env,id);
   if(req.method==="DELETE"&&!op)return store.json(await assets.remove(env,id));
  }
- if(path==="/jobs"&&req.method==="GET")return store.json({items:(await store.list(env.DB)).map(({payload,...r})=>r)});
+ if(path==="/jobs"&&req.method==="GET")return store.json({items:(await store.list(env.DB)).map(({payload,...r})=>({...r,target_id:payload.id||null}))});
+ const control=path.match(/^\/jobs\/([a-f0-9-]{36})\/(retry|cancel)$/i);
+ if(control&&req.method==="POST"){
+  const j=await store.get(env.DB,control[1]);if(!j)return store.json({error:"Tarefa não encontrada."},404);
+  if(control[2]==="retry"&&["error","rejected"].includes(j.status)&&["media_download","narration","prepare","render","timeline_edit","mark_ready","preview"].includes(j.kind))
+   return store.json(await store.queueOnce(env.DB,j.kind,j.title,j.payload),202);
+  if(control[2]==="cancel"&&j.kind==="media_download"&&j.status==="running")
+   return store.json(await store.queueOnce(env.DB,"cancel_media","Cancelar download",{task_id:j.id}),202);
+  return store.json({error:"Operação não disponível para este estado."},409);
+ }
+ if(path==="/media-downloads"&&req.method==="POST"){
+  const a=await store.parse(req,12000),v=await core.get(env.DB,"drafts",a.id);
+  if(!v?.local_revision||a.authorized!==true||!["mp3","mp4"].includes(a.format)||!["480","720","1080"].includes(a.quality)||!Array.isArray(a.tracks)||!a.tracks.length||a.tracks.length>60)return store.json({error:"Selecione faixas e confirme a autorização."},400);
+  const rows=[...new Set(a.tracks)].map(id=>(v.tracks||[]).find(t=>t.id===id));
+  if(rows.some(t=>!t||!/^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/.test(t.youtube_url||"")))return store.json({error:"Uma faixa não possui referência de origem válida."},400);
+  const items=[];for(const t of rows)items.push(await store.queueOnce(env.DB,"media_download","Baixar · "+t.title,{id:v.id,track_id:t.id,url:t.youtube_url,format:a.format,quality:a.quality,authorized:true}));
+  return store.json({items},202);
+ }
+ if(path==="/preview"&&req.method==="POST"){
+  const a=await store.parse(req,12000),v=await core.get(env.DB,"projects",a.id);
+  if(!v||!Number.isInteger(a.revision)||a.revision!==v.revision||!["ready","done"].includes(v.status))return store.json({error:"Montagem indisponível ou revisão mudou."},409);
+  return store.json(await store.queueOnce(env.DB,"preview","Gerar prévia da montagem",{id:v.id,revision:a.revision}),202);
+ }
+ if(path==="/timeline"&&req.method==="POST"){
+  const a=await store.parse(req,150000),v=await core.get(env.DB,"projects",a.id);
+  if(!v||!Number.isInteger(a.revision)||a.revision!==v.revision||!["ready","done"].includes(v.status)||!a.edit||typeof a.edit!=="object")return store.json({error:"Montagem indisponível ou revisão mudou."},409);
+  const type=v.video_type;const edit=type==="quiz"?{cuts:a.edit.cuts}:type==="ranking"?{tracks:a.edit.tracks}:{timeline:a.edit.timeline,source_shift:a.edit.source_shift===true};
+  if(Object.values(edit).some(x=>x===undefined))return store.json({error:"Edição incompleta."},400);
+  return store.json(await store.queueOnce(env.DB,"timeline_edit","Salvar montagem",{id:v.id,revision:a.revision,edit}),202);
+ }
  if(path==="/wizard/bind"&&req.method==="POST"){
   const a=await store.parse(req,24000),v=await core.get(env.DB,"drafts",a.id);
   if(!v||!a.revision||a.revision!==v.local_revision||!["media","voice","assembly"].includes(a.step)||!a.media||typeof a.media!=="object"||Array.isArray(a.media)||Object.keys(a.media).length>60)return store.json({error:"Rascunho mudou ou ainda não sincronizou."},409);
   const ids=new Set((v.tracks||[]).map(t=>t.id));
   for(const [track,id] of Object.entries(a.media)){if(!ids.has(track)||typeof id!=="string"||!(await core.get(env.DB,"media",id)))return store.json({error:"Mídia não localizada."},400);}
   if(a.narration_job&&!(await core.get(env.DB,"narrations",a.narration_job)))return store.json({error:"Narração não localizada."},400);
-  return store.json(await store.queue(env.DB,"wizard_bind","Conferir seleção do Wizard",{id:v.id,revision:a.revision,media:a.media,narration_job:a.narration_job||null,step:a.step}),202);
+  return store.json(await store.queueOnce(env.DB,"wizard_bind","Conferir seleção do Wizard",{id:v.id,revision:a.revision,media:a.media,narration_job:a.narration_job||null,step:a.step}),202);
  }
  if(path==="/jobs"&&req.method==="POST"){
   const a=await store.parse(req,12000),kind=a.kind,id=a.id;
-  if(!["narration","prepare","render"].includes(kind)||typeof id!=="string"||!await core.get(env.DB,kind==="render"?"projects":"drafts",id))return store.json({error:"Projeto ou operação inválida."},400);
-  return store.json(await store.queue(env.DB,kind,({narration:"Gerar narração",prepare:"Preparar montagem",render:"Renderizar vídeo"})[kind],{id}),202);
+  if(!["narration","prepare","render","mark_ready"].includes(kind)||typeof id!=="string"||!await core.get(env.DB,["render","mark_ready"].includes(kind)?"projects":"drafts",id))return store.json({error:"Projeto ou operação inválida."},400);
+  return store.json(await store.queueOnce(env.DB,kind,({narration:"Gerar narração",prepare:"Preparar montagem",render:"Renderizar vídeo",mark_ready:"Marcar pronto para publicar"})[kind],{id}),202);
  }
- if(path==="/status"&&req.method==="GET"){const snap=await store.snapshot(env.DB);return store.json({core_version:1,online:snap.online,updated:snap.updated,counts:await core.counts(env.DB)});}
+ if(path==="/status"&&req.method==="GET"){const snap=await store.snapshot(env.DB);return store.json({core_version:1,online:snap.online,updated:snap.updated,automation:snap.automation||{personal:false,voice_configured:false},counts:await core.counts(env.DB)});}
  if(path==="/drafts"&&req.method==="POST")return store.json(await core.createProject(env.DB,await store.parse(req,150000)),201);
  if(path==="/ideas"&&req.method==="POST")return store.json(await core.createIdea(env.DB,await store.parse(req,12000)),201);
  const match=path.match(/^\/([a-z]+)(?:\/([a-f0-9-]{36}|main))?$/i);

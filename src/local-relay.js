@@ -2,7 +2,7 @@
 import { DurableObject } from "cloudflare:workers";
 import * as store from "./store.js";
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
-const kinds=new Set(["draft_cover","publication_cover","video","narration","media"]);
+const kinds=new Set(["draft_cover","publication_cover","video","narration","media","preview"]);
 const types=new Set(["image/jpeg","audio/mpeg","video/mp4"]);
 const CHUNK=256*1024,MAX=1024*1024*1024;
 const fail=(message,status=503)=>store.json({error:message},status);

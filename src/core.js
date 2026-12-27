@@ -44,7 +44,7 @@ export async function list(db,collection,{limit=100,offset=0,summary=false}={}){
  if(!collections.includes(collection))fail("Coleção inválida.",404);
  limit=Math.max(1,Math.min(100,Number(limit)||100));offset=Math.max(0,Math.min(1000000,Number(offset)||0));
  const rows=(await db.prepare(select+" WHERE e.collection=? ORDER BY e.updated DESC,e.id LIMIT ? OFFSET ?").bind(collection,limit,offset).all()).results;
- return rows.map(r=>{const item=hydrate(r);if(!summary)return item;const {plan,script,narration,kit,timeline,description,metadata,selection,local_version,...rest}=item;return rest});
+ return rows.map(r=>{const item=hydrate(r);if(!summary)return item;const {plan,script,narration,kit,timeline,description,metadata,selection,edit,local_version,...rest}=item;return rest});
 }
 export async function counts(db){
  const rows=(await db.prepare("SELECT collection,count(*) AS count FROM core_entities GROUP BY collection").all()).results;
@@ -104,7 +104,7 @@ export async function patchProject(db,id,a){
 // uploader supplies stable IDs and omits paths, credentials and binary files.
 const fields={
  drafts:["id","title","kind","prompt","script","narration","description","project_id","created_at","revision","has_cover","tracks","kit","metadata","selection","narration_job","wizard_step","model","metadata_omitted"],
- projects:["id","title","artist","video_type","status","revision","duration","created_at","ready","timeline","publication","settings","timeline_omitted"],
+ projects:["id","title","artist","video_type","status","revision","duration","created_at","ready","timeline","publication","settings","timeline_omitted","edit","message","has_preview"],
  media:["id","title","format","status","url","size","created_at","source"],
  narrations:["id","title","status","created_at","voice_name","model","kind","duration","text"],
  ideas:["id","title","notes","column","column_id","tag_id"],

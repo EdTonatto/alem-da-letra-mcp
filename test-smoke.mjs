@@ -79,6 +79,26 @@ try{
  assert.equal((await rpc("get_project",{id:draft.id})).sync_state,"synced");
  r=await post("/sync/core/import",{drafts:[]},sync);assert.equal(r.status,200);
  assert.equal((await rpc("get_project",{id:draft.id})).description,"Nova descrição #teste");
+ // Production v3: rights-gated batch, deduplication, progress and compatibility.
+ const productionDraft={...local,revision:"local3",description:"Nova descrição #teste",tracks:[{id:"A",title:"Synthetic",youtube_url:"https://www.youtube.com/watch?v=abcdefghijk"}]};
+ r=await post("/sync/core/import",{drafts:[productionDraft]},sync);assert.equal(r.status,200);
+ const request={id:draft.id,tracks:["A"],format:"mp4",quality:"720",authorized:true};
+ r=await post("/api/v1/media-downloads",{...request,authorized:false},web);assert.equal(r.status,400);
+ r=await post("/api/v1/media-downloads",request,web);assert.equal(r.status,202,await r.clone().text());const download=(await r.json()).items[0];
+ r=await post("/api/v1/media-downloads",request,web);assert.equal((await r.json()).items[0].id,download.id);
+ r=await get("/sync/pull?core=2",{headers:sync});assert.ok(!(await r.json()).tasks.some(t=>t.id===download.id));
+ r=await get("/sync/pull?core=3",{headers:sync});assert.ok((await r.json()).tasks.some(t=>t.id===download.id));
+ r=await post("/sync/result",{id:download.id,status:"running",result:{progress:42,message:"Synthetic"}},sync);assert.equal(r.status,200);
+ r=await get("/api/v1/jobs",{headers:web});assert.equal((await r.json()).items.find(t=>t.id===download.id).result.progress,42);
+ r=await post("/api/v1/jobs/"+download.id+"/cancel",{},web);assert.equal(r.status,202);
+ r=await post("/sync/result",{id:download.id,status:"error",result:{message:"Cancelled synthetic"}},sync);assert.equal(r.status,200);
+ r=await post("/api/v1/jobs/"+download.id+"/retry",{},web);assert.equal(r.status,202);assert.notEqual((await r.json()).id,download.id);
+ const projectId=randomUUID();
+ r=await post("/sync/core/import",{projects:[{id:projectId,title:"Synthetic",status:"ready",revision:7,video_type:"meaning",timeline:{segments:[],notes:""}}]},sync);assert.equal(r.status,200);
+ r=await post("/api/v1/preview",{id:projectId,revision:6},web);assert.equal(r.status,409);
+ r=await post("/api/v1/preview",{id:projectId,revision:7},web);assert.equal(r.status,202);
+ r=await post("/api/v1/timeline",{id:projectId,revision:7,edit:{timeline:{segments:[],notes:""}}},web);assert.equal(r.status,202);
+ console.log("PASS v3 production authorization, deduplication, progress, cancellation, retry, timeline and preview revision");
  // Studio Web is public HTML only, its private data and R2 are authenticated.
  r=await get("/studio");assert.equal(r.status,200);assert.ok((await r.text()).includes("Studio"));
  assert.equal((await get("/studio/app.js")).status,200);
