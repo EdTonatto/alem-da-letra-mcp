@@ -69,3 +69,19 @@ explícito pelo navegador ou Studio local e exige autorização. Capas já
 transferidas pelo MCP também ficam no R2 quando conectado; o transporte D1
 anterior continua como fallback. A importação do R2 para a biblioteca aceita
 MP3/MP4 e capas associadas a rascunhos. WAV pode ser baixado manualmente.
+
+## Arquivos do PC em tempo real (0.6.0)
+
+O Studio Web tem a aba **Arquivos do PC**. Para ativar, atualize o Studio local,
+ative a sincronização e selecione **Ativar acesso remoto a arquivos** na
+integração MCP. Uma conexão WebSocket de saída autenticada pelo token existente
+mantém um canal privado. O binding LOCAL_RELAY é provisionado pelo Wrangler
+com uma migration SQLite do Durable Object; nenhum bucket R2 é necessário.
+O Durable Object usa WebSocket Hibernation e apenas memória temporária durante
+transferências. Não grava bytes de arquivos no Cloudflare. O navegador solicita
+o arquivo via sessão autenticada; somente IDs e tipos conhecidos são aceitos.
+Streaming de MP4/MP3/JPG, downloads completos e HTTP Range (um intervalo por
+requisição) são suportados, até 1 GiB por arquivo e quatro sessões simultâneas.
+Quando desativado ou offline, o canal retorna indisponível, sem alterar o
+catálogo/metadados. Nenhuma porta de entrada é publicada no PC.
+A franquia gratuita dos Workers/Durable Objects é sujeita aos limites do plano.

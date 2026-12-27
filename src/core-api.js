@@ -1,6 +1,7 @@
 import * as store from './store.js';
 import * as core from './core.js';
 import * as assets from './assets.js';
+import * as relay from './local-relay.js';
 const ORIGIN="https://alem-da-letra-mcp.edtonatto.workers.dev";
 const COOKIE="__Secure-studio_session",TTL=86400;
 const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
@@ -41,6 +42,7 @@ export async function serve(req,env){
  if(!session)return store.json({error:"Sessão inválida ou expirada."},401);
  if(path==="/session"&&req.method==="DELETE"){await env.DB.prepare("DELETE FROM core_sessions WHERE token_hash=?").bind(session).run();return jsonCookie({authenticated:false},"",200,0);}
  if(path==="/session"&&req.method==="GET")return store.json({authenticated:true});
+ if(req.method==="GET"&&(path==="/local-files"||path.startsWith("/local-files/")))return relay.serve(req,env,path);
  if(path==="/assets/status"&&req.method==="GET")return store.json(await assets.status(env));
  if(path==="/assets"&&req.method==="GET")return store.json({items:await assets.list(env)});
  if(path==="/assets"&&req.method==="POST")return store.json(await assets.begin(env,await store.parse(req,12000)),201);

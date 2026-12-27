@@ -5,7 +5,7 @@ import {createHash,randomUUID} from 'node:crypto';
 const orig=os.networkInterfaces;
 try{orig()}catch{os.networkInterfaces=()=>({lo:[{address:"127.0.0.1",family:"IPv4",internal:true,netmask:"255.0.0.0",cidr:"127.0.0.1/8",mac:"00:00:00:00:00:00"}]})}
 const {Miniflare,convertV4MiniflareOptions}=await import('miniflare');
-const mf=new Miniflare(convertV4MiniflareOptions({publicUrl:"https://alem-da-letra-mcp.edtonatto.workers.dev",workers:[{modules:[{type:"ESModule",path:"test-wrapper.js",contents:"import app from \"./index.js\";\nexport default {fetch(request,env,ctx){const headers=new Headers(request.headers);headers.set(\"Host\",new URL(request.url).host);return app.fetch(new Request(request,{headers}),env,ctx)}}\n"},{type:"ESModule",path:"index.js",contents:fs.readFileSync("dist/index.js","utf8")}],compatibilityDate:"2026-12-26",compatibilityFlags:["nodejs_compat"],d1Databases:["DB"],r2Buckets:["ASSETS"],kvNamespaces:["OAUTH_KV"],bindings:{OWNER_PASSWORD:"a".repeat(40),STUDIO_SYNC_TOKEN:"b".repeat(40)}}]}));
+const mf=new Miniflare(convertV4MiniflareOptions({publicUrl:"https://alem-da-letra-mcp.edtonatto.workers.dev",workers:[{modules:[{type:"ESModule",path:"test-wrapper.js",contents:"import app from \"./index.js\";\nexport {LocalRelay} from \"./index.js\";\nexport default {fetch(request,env,ctx){const headers=new Headers(request.headers);headers.set(\"Host\",new URL(request.url).host);return app.fetch(new Request(request,{headers}),env,ctx)}}\n"},{type:"ESModule",path:"index.js",contents:fs.readFileSync("dist/index.js","utf8")}],compatibilityDate:"2026-12-26",compatibilityFlags:["nodejs_compat"],d1Databases:["DB"],r2Buckets:["ASSETS"],durableObjects:{LOCAL_RELAY:{className:"LocalRelay",useSQLite:true}},kvNamespaces:["OAUTH_KV"],bindings:{OWNER_PASSWORD:"a".repeat(40),STUDIO_SYNC_TOKEN:"b".repeat(40)}}]}));
 const base="https://alem-da-letra-mcp.edtonatto.workers.dev", redirect="https://chatgpt.com/connector_platform_oauth_redirect";
 const get=(path,options)=>mf.dispatchFetch(base+path,options);
 const post=(path,data,headers={},form=false)=>get(path,{method:"POST",headers:{"Content-Type":form?"application/x-www-form-urlencoded":"application/json",...headers},body:form?new URLSearchParams(data).toString():JSON.stringify(data),redirect:"manual"});
@@ -104,6 +104,33 @@ try{
  r=await post("/api/v1/wizard/bind",{id:draft.id,revision:"local3",media:{A:mediaId},step:"voice"},web);assert.equal(r.status,202);const bind=await r.json();
  r=await get("/sync/pull?core=1",{headers:sync});assert.ok(!(await r.json()).tasks.some(x=>x.id===bind.id));
  r=await get("/sync/pull?core=2",{headers:sync});assert.ok((await r.json()).tasks.some(x=>x.id===bind.id));
+ // Live relay: no R2 or D1 binary storage, only authenticated outbound socket.
+ assert.equal((await get("/api/v1/local-files")).status,401);
+ r=await get("/api/v1/local-files/status",{headers:web});assert.equal(r.status,200);assert.equal((await r.json()).online,false);
+ assert.equal((await get("/api/v1/local-files",{headers:web})).status,503);
+ assert.equal((await get("/sync/relay",{headers:{Upgrade:"websocket"}})).status,401);
+ r=await get("/sync/relay",{headers:{...sync,Upgrade:"websocket"}});
+ assert.equal(r.status,101);const ws=r.webSocket;ws.accept();
+ const liveId=randomUUID(),content=Buffer.alloc(900000,13),transfers=new Map();
+ ws.addEventListener("message",ev=>{
+  const d=JSON.parse(ev.data);if(d.op==="list"){ws.send(JSON.stringify({op:"list",id:d.id,items:[{kind:"video",id:liveId,title:"Fictício",mime:"video/mp4",size:content.length,path:"private"}]}));}
+  if(d.op==="open"){
+   if(d.file_id!==liveId){ws.send(JSON.stringify({op:"error",id:d.id,status:404}));return}
+   const [start,end]=d.range?[100,700000]:[0,content.length-1];transfers.set(d.id,{pos:start,end});
+   ws.send(JSON.stringify({op:"meta",id:d.id,mime:"video/mp4",name:"ficticio.mp4",size:content.length,start,end}));
+  }
+  if(d.op==="read"){const x=transfers.get(d.id),b=content.subarray(x.pos,x.pos+d.limit);x.pos+=b.length;ws.send(Buffer.concat([Buffer.from(d.id),b]));}
+  if(d.op==="close")transfers.delete(d.id);
+ });
+ r=await get("/api/v1/local-files/status",{headers:web});assert.equal((await r.json()).online,true);
+ r=await get("/api/v1/local-files",{headers:web});assert.equal(r.status,200);const files=await r.json();assert.equal(files.items[0].id,liveId);assert.equal(files.items[0].path,undefined);
+ r=await get("/api/v1/local-files/video/"+liveId+"?download=1",{headers:web});assert.equal(r.status,200);assert.match(r.headers.get("content-disposition"),/^attachment/);assert.deepEqual(Buffer.from(await r.arrayBuffer()),content);
+ r=await get("/api/v1/local-files/video/"+liveId,{headers:{...web,Range:"bytes=100-700000"}});assert.equal(r.status,206);assert.equal(r.headers.get("content-range"),"bytes 100-700000/900000");assert.deepEqual(Buffer.from(await r.arrayBuffer()),content.subarray(100,700001));
+ r=await get("/api/v1/local-files/video/"+randomUUID(),{headers:web});assert.equal(r.status,404);
+ r=await get("/api/v1/local-files/video/"+liveId,{headers:{...web,Range:"bytes=0-1,3-4"}});assert.equal(r.status,416);
+ ws.close();await new Promise(resolve=>setTimeout(resolve,100));
+ r=await get("/api/v1/local-files/status",{headers:web});assert.equal((await r.json()).online,false);
+ console.log("PASS private live local relay: authenticated socket, list, binary and range streaming, offline");
  console.log("PASS private multipart R2, MCP cover persistence, web auth, queue compatibility and deletion");
  console.log("PASS Cloud Core offline, private REST, optimistic revision, legacy compatibility, safe import");
  console.log("PASS private cover chunk transfer, hash, task, cleanup");
