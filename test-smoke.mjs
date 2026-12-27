@@ -57,6 +57,29 @@ try{
  r=await get("/sync/covers/"+upload_id,{headers:sync});assert.equal(r.status,200);const image=await r.json();assert.equal(image.sha256,sha256);assert.deepEqual(Buffer.concat(image.parts.map(x=>Buffer.from(x,"base64"))),raw);
  r=await post("/sync/result",{id:upload_id,status:"done",result:{draft_id:draft.id}},sync);assert.equal(r.status,200);
  r=await get("/sync/covers/"+upload_id,{headers:sync});assert.equal(r.status,400);
+ // Cloud catalogue persists independently of the local Studio.
+ const offline=await rpc("get_project",{id:draft.id});
+ assert.equal(offline.description,"Descrição #teste");assert.equal(offline.revision,"cloud:1");
+ assert.equal((await get("/api/v1/drafts")).status,401);
+ assert.equal((await post("/api/v1/session",{password:"a".repeat(40)})).status,403);
+ r=await post("/api/v1/session",{password:"a".repeat(40)},{Origin:base});assert.equal(r.status,200);
+ const web={Cookie:r.headers.get("set-cookie").split(";")[0],Origin:base};
+ assert.ok((await r.clone().text()).includes("authenticated"));
+ r=await get("/api/v1/drafts/"+draft.id,{headers:web});assert.equal(r.status,200);
+ const edit=await rpc("update_project",{id:draft.id,revision:offline.revision,description:"Nova descrição #teste"});
+ assert.equal(edit.cloud_revision,"cloud:2");
+ r=await get("/sync/pull",{headers:sync});assert.ok(!(await r.json()).tasks.some(t=>t.id===edit.id));
+ r=await get("/sync/pull?core=1",{headers:sync});assert.ok((await r.json()).tasks.some(t=>t.id===edit.id));
+ r=await get("/api/v1/drafts/"+draft.id,{method:"PATCH",headers:{...web,"Content-Type":"application/json"},body:JSON.stringify({revision:"cloud:1",description:"stale"})});assert.equal(r.status,409);
+ const local={id:draft.id,title:"Projeto fictício",kind:"meaning",description:"Descrição #teste",revision:"local1",script:"Original",narration:"Original"};
+ r=await post("/sync/core/import",{drafts:[local]},sync);assert.equal(r.status,200);
+ assert.equal((await rpc("get_project",{id:draft.id})).description,"Nova descrição #teste");
+ r=await post("/sync/result",{id:edit.id,status:"done",result:{}},sync);assert.equal(r.status,200);
+ r=await post("/sync/core/import",{drafts:[{...local,description:"Nova descrição #teste",revision:"local2"}]},sync);assert.equal(r.status,200);
+ assert.equal((await rpc("get_project",{id:draft.id})).sync_state,"synced");
+ r=await post("/sync/core/import",{drafts:[]},sync);assert.equal(r.status,200);
+ assert.equal((await rpc("get_project",{id:draft.id})).description,"Nova descrição #teste");
+ console.log("PASS Cloud Core offline, private REST, optimistic revision, legacy compatibility, safe import");
  console.log("PASS private cover chunk transfer, hash, task, cleanup");
  console.log("PASS OAuth DCR+PKCE, unauthorized denial, authenticated MCP calls, D1 durable queue, terminal idempotence, snapshot");
 }finally{await mf.dispose()}

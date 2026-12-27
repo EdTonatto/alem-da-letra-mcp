@@ -7,7 +7,7 @@ const schema = [
 export async function ready(db) { await db.batch(schema.map(s=>db.prepare(s))); }
 export const json=(x,status=200)=>Response.json(x,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 const terminal=new Set(["done","error","rejected"]);
-export const types=["import_draft","edit_draft","create_idea","narration","prepare","render","cover","cover_asset"];
+export const types=["import_draft","edit_draft","create_idea","narration","prepare","render","cover","cover_asset","core_edit"];
 export async function queue(db,kind,title,payload,id=crypto.randomUUID()){
  if(!types.includes(kind))throw Error("Ação inválida");
  const p=JSON.stringify(payload);
@@ -18,8 +18,8 @@ export async function queue(db,kind,title,payload,id=crypto.randomUUID()){
 }
 function decode(row){return row?{...row,payload:JSON.parse(row.payload),result:row.result?JSON.parse(row.result):null}:null;}
 export async function get(db,id){return decode(await db.prepare("SELECT * FROM tasks WHERE id=?").bind(id).first());}
-export async function list(db,active=false){
- const q=active?"SELECT * FROM tasks WHERE status IN ('pending','awaiting_approval','running') ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'running' THEN 1 ELSE 2 END, created LIMIT 15":"SELECT * FROM tasks ORDER BY created DESC LIMIT 100";
+export async function list(db,active=false,coreCapable=true){
+ const q=active?"SELECT * FROM tasks WHERE status IN ('pending','awaiting_approval','running') "+(coreCapable?"":"AND kind<>'core_edit' ")+"ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'running' THEN 1 ELSE 2 END, created, CASE kind WHEN 'import_draft' THEN 0 ELSE 1 END LIMIT 15":"SELECT * FROM tasks ORDER BY created DESC LIMIT 100";
  return (await db.prepare(q).all()).results.map(decode);
 }
 export async function transition(db,id,status,result){

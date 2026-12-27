@@ -19,3 +19,21 @@ Consulta de projetos, mídias, narrações, vídeos prontos, ideias, uso e taref
 
 ## Capa recebida do ChatGPT (MCP 0.3)
 Depois de criar/localizar o rascunho, envie uma imagem original PNG/JPG/WebP já disponível ao ChatGPT, até 1,5 MB: gere um UUID de upload, calcule SHA-256 dos bytes, divida em até 32 partes de no máximo 48000 bytes (base64 de até 64000 caracteres) e chame `upload_cover_chunk` com o ID do rascunho, índice e total. Finalize por `attach_cover` com o SHA-256 hexadecimal. O Worker valida as partes e enfileira apenas a referência; o Studio autenticado usa a rota privada de sincronização, valida a integridade, salva a imagem e confirma o recebimento. Não há URLs públicas nem downloads externos. Partes incompletas expiram após 30 dias; capas concluídas ficam disponíveis até o recebimento. O Studio pede confirmação antes de substituir uma capa local. Atualize o Studio antes de usar as novas ferramentas; o ChatGPT pode precisar atualizar/reconectar o MCP para reconhecê-las.
+
+## Cloud Core v1 (0.4.0)
+
+O D1 já vinculado recebe tabelas adicionais `core_entities`, `core_meta` e
+`core_sessions` automaticamente, sem excluir a fila ou registros antigos.
+Projetos novos e ideias passam a existir no catálogo antes do PC ficar online.
+O Studio atualizado importa seus metadados incrementalmente em `/sync/core/import`.
+Não há migração de arquivos, exclusão sincronizada ou renderização remota nesta fase.
+
+API privada (mesma origem do Worker): `POST /api/v1/session` com JSON
+`{"password":"<OWNER_PASSWORD>"}`, Origin do Worker, cookie HttpOnly por 24h.
+`GET /api/v1/status`, `GET /api/v1/{collection}` (limit/offset) e
+`GET /api/v1/{collection}/{id}`: drafts, projects, media, narrations, ideas,
+tags, boards e usage. `POST /api/v1/drafts` e `/ideas` criam registros e tarefas.
+`PATCH /api/v1/drafts/{id}` requer revisão cloud exata e aceita descrição,
+roteiro e narração (os dois últimos somente significado/sample). A edição é
+aprovada no Studio. `DELETE /api/v1/session` encerra sessão. Sem CORS ou
+interface pública. O OAuth MCP e token de sincronização continuam separados.

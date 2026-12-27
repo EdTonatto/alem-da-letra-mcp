@@ -4,10 +4,12 @@ import OAuthProvider from '@cloudflare/workers-oauth-provider';
 import { z } from 'zod';
 import * as db from './store.js';
 import * as covers from './covers.js';
+import * as core from './core.js';
+import * as coreApi from './core-api.js';
 import { contracts } from './contracts.js';
 import formats from './skill-formats.json';
 const origin="https://alem-da-letra-mcp.edtonatto.workers.dev";
-const version="0.3.0";
+const version="0.4.0";
 const ownerKey=async env=>Array.from(await db.digest(env.OWNER_PASSWORD||"")).map(x=>x.toString(16).padStart(2,"0")).join("");
 const textResult=x=>({content:[{type:"text",text:JSON.stringify(x)}]});
 const ro={readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false};
@@ -23,21 +25,22 @@ function tools(env,authorized){
  register("studio_ping","Verifica a conexão MCP; não indica que o computador está online.",z.object({}),()=>({ok:true,service:"alem-da-letra-mcp",version,mode:authorized?"authenticated":"diagnostic-only"}));
  if(!authorized)return s;
  const snap=async()=>{await db.ready(env.DB);return db.snapshot(env.DB)};
+ const catalog=async()=>{await db.ready(env.DB);await core.ready(env.DB);return env.DB};
  const tasks=async()=>{await db.ready(env.DB);return db.list(env.DB)};
  const queue=async(kind,title,payload)=>{await db.ready(env.DB);return db.queue(env.DB,kind,title,payload)};
- register("studio_status","Último heartbeat e contagens sincronizadas. Dados podem estar desatualizados se PC offline.",z.object({}),async()=>{const p=await snap();return {online:p.online,updated:p.updated,projects:p.projects?.length||0,drafts:p.drafts?.length||0,media:p.media?.length||0};});
+ register("studio_status","Último heartbeat e contagens sincronizadas. Dados podem estar desatualizados se PC offline.",z.object({}),async()=>{const p=await snap(),c=await core.counts(await catalog());return {online:p.online,updated:p.updated,projects:c.projects||0,drafts:c.drafts||0,media:c.media||0,core_version:1};});
  register("list_skills","Lista as cinco skills e contratos de integração; capa gera direção de arte e permite anexar imagem já gerada.",z.object({}),()=>Object.keys(contracts).map(k=>({kind:k,...contracts[k]})));
  register("get_skill_contract","Contrato JSON para preparar plano no ChatGPT, usando a skill correspondente.",z.object({kind:z.enum(["meaning","sample","quiz","ranking","cover"])}),({kind})=>({...contracts[kind],...formats[kind]}));
- register("list_projects","Lista projetos locais sincronizados e projetos remotos pendentes.",z.object({}),async()=>{const p=await snap();return {online:p.online,updated:p.updated,projects:p.projects,drafts:p.drafts?.map(({script,narration,...r})=>r),remote:(await tasks()).filter(t=>t.kind==="import_draft").map(({payload,...r})=>r)};});
- register("get_project","Consulta projeto ou rascunho por ID; para rascunhos inclui texto e revisão.",z.object({id}),async({id})=>{const p=await snap();return (p.drafts||[]).find(x=>x.id===id)||(p.projects||[]).find(x=>x.id===id)||await db.get(env.DB,id)||{found:false};});
- register("list_media","Consulta metadados da biblioteca local sincronizada, sem acesso a arquivos ou downloads.",z.object({}),async()=>{const p=await snap();return {online:p.online,updated:p.updated,media:p.media};});
- register("list_narrations","Consulta narrações locais, sem enviar áudio ou credenciais.",z.object({}),async()=>{const p=await snap();return {online:p.online,narrations:p.narrations};});
- register("list_finished_videos","Consulta metadados de vídeos finalizados.",z.object({}),async()=>{const p=await snap();return {online:p.online,videos:(p.projects||[]).filter(x=>x.status==="done")};});
- register("list_ideas","Consulta Kanban sincronizado.",z.object({}),async()=>{const p=await snap();return {online:p.online,ideas:p.ideas};});
+ register("list_projects","Lista projetos locais sincronizados e projetos remotos pendentes.",z.object({}),async()=>{const p=await snap();return {online:p.online,updated:p.updated,projects:await core.list(await catalog(),"projects",{summary:true}),drafts:await core.list(await catalog(),"drafts",{summary:true}),remote:(await tasks()).filter(t=>t.kind==="import_draft").map(({payload,...r})=>r)};});
+ register("get_project","Consulta projeto ou rascunho por ID; para rascunhos inclui texto e revisão.",z.object({id}),async({id})=>{const p=await snap();const c=await catalog();return await core.get(c,"drafts",id)||await core.get(c,"projects",id)||await db.get(env.DB,id)||{found:false};});
+ register("list_media","Consulta metadados da biblioteca local sincronizada, sem acesso a arquivos ou downloads.",z.object({}),async()=>{const p=await snap();return {online:p.online,updated:p.updated,media:await core.list(await catalog(),"media",{summary:true})};});
+ register("list_narrations","Consulta narrações locais, sem enviar áudio ou credenciais.",z.object({}),async()=>{const p=await snap();return {online:p.online,narrations:await core.list(await catalog(),"narrations",{summary:true})};});
+ register("list_finished_videos","Consulta metadados de vídeos finalizados.",z.object({}),async()=>{const p=await snap();return {online:p.online,videos:(await core.list(await catalog(),"projects",{summary:true})).filter(x=>x.status==="done")};});
+ register("list_ideas","Consulta Kanban sincronizado.",z.object({}),async()=>{const p=await snap();return {online:p.online,ideas:await core.list(await catalog(),"ideas",{summary:true})};});
  register("get_usage","Consulta resumo local de uso, não chaves de API.",z.object({}),async()=>{const p=await snap();return {online:p.online,usage:p.usage};});
- register("create_project","Cria um plano remoto que será importado automaticamente no Wizard; use get_skill_contract antes. plan_json é o objeto bruto do contrato. Não baixa música, não gera narração nem renderiza.",z.object({kind:kinds,title:short,prompt:z.string().min(3).max(6000),plan_json:z.string().max(140000)}),async a=>{const plan=JSON.parse(a.plan_json);if(!plan||typeof plan!=="object"||Array.isArray(plan))throw Error("Plano inválido");return queue("import_draft",a.title,{kind:a.kind,prompt:a.prompt,plan});},true);
- register("update_project","Solicita alteração de roteiro/narração de rascunho significado ou sample. Exige revisão exata e aprovação local.",z.object({id,revision:z.string().min(1).max(100),script:z.string().max(30000),narration:z.string().max(10000)}),a=>queue("edit_draft","Revisar roteiro",a),true);
- register("create_idea","Enfileira ideia para o Kanban local, com aprovação no Studio.",z.object({title:short,notes:z.string().max(4000).default("")}),a=>queue("create_idea",a.title,a),true);
+ register("create_project","Cria um plano remoto que será importado automaticamente no Wizard; use get_skill_contract antes. plan_json é o objeto bruto do contrato. Não baixa música, não gera narração nem renderiza.",z.object({kind:kinds,title:short,prompt:z.string().min(3).max(6000),plan_json:z.string().max(140000)}),async a=>{const plan=JSON.parse(a.plan_json);if(!plan||typeof plan!=="object"||Array.isArray(plan))throw Error("Plano inválido");return core.createProject(await catalog(),{kind:a.kind,title:a.title,prompt:a.prompt,plan});},true);
+ register("update_project","Altera rascunho central com revisão cloud exata; sincronização local exige aprovação. Descrição pode ser editada nos quatro formatos.",z.object({id,revision:z.string().min(1).max(100),script:z.string().max(30000).optional(),narration:z.string().max(10000).optional(),description:z.string().max(10000).optional()}),async a=>core.patchProject(await catalog(),a.id,a),true);
+ register("create_idea","Enfileira ideia para o Kanban local, com aprovação no Studio.",z.object({title:short,notes:z.string().max(4000).default("")}),async a=>core.createIdea(await catalog(),a),true);
  register("generate_narration","Solicita narração de um rascunho existente. O Studio exige aprovação local e seleção da voz; pode consumir créditos.",z.object({id}),a=>queue("narration","Gerar narração",a),true);
  register("prepare_timeline","Solicita preparação com aprovação local. Com fontes e narração já selecionadas, pode executar a API GPT; caso contrário, encaminha para o Wizard.",z.object({id}),a=>queue("prepare","Preparar montagem",a),true);
  register("render_video","Solicita revisão/renderização local de um projeto existente. O usuário confirma no Studio.",z.object({id}),a=>queue("render","Renderizar vídeo",a),true);
@@ -53,8 +56,9 @@ async function sync(req,env){
  if(!await db.equal(token,env.STUDIO_SYNC_TOKEN))return db.json({error:"Não autorizado"},401);
  await db.ready(env.DB);
  const path=new URL(req.url).pathname;
- if(path==="/sync/pull"&&req.method==="GET")return db.json({tasks:await db.list(env.DB,true)});
- if(path==="/sync/snapshot"&&req.method==="POST"){const v=await db.parse(req);await db.saveSnapshot(env.DB,v);return db.json({ok:true});}
+ if(path==="/sync/pull"&&req.method==="GET")return db.json({tasks:await db.list(env.DB,true,new URL(req.url).searchParams.get("core")==="1"),core_version:1});
+ if(path==="/sync/snapshot"&&req.method==="POST"){const v=await db.parse(req);await db.saveSnapshot(env.DB,v);await core.ready(env.DB);if(new URL(req.url).searchParams.get("core")!=="1")await core.ingestSnapshot(env.DB,v);return db.json({ok:true});}
+ if(path==="/sync/core/import"&&req.method==="POST"){await core.ready(env.DB);return db.json(await core.ingest(env.DB,await db.parse(req,700000)));}
  if(path==="/sync/result"&&req.method==="POST"){const v=await db.parse(req,20000);const result=await db.transition(env.DB,v.id,v.status,v.result);if(result.kind==="cover_asset"&&["done","rejected"].includes(result.status))await covers.cleanup(env.DB,result.id);return db.json(result);}
  const assetPath=path.match(/^\/sync\/covers\/([a-f0-9-]{36})$/);
  if(assetPath&&req.method==="GET")return db.json(await covers.read(env.DB,assetPath[1]));
@@ -99,6 +103,7 @@ const diagnostic=createMcpHandler(()=>tools(null,false));
 export default {async fetch(req,env,ctx){
  const path=new URL(req.url).pathname;
  if(req.method==="GET"&&(path==="/"||path==="/health"))return db.json({ok:true,service:"alem-da-letra-mcp",version,mode:env.OAUTH_KV&&env.OWNER_PASSWORD?.length>=32?"oauth":"diagnostic-only"});
+ if(path==="/api/v1"||path.startsWith("/api/v1/")){try{return await coreApi.serve(req,env)}catch(e){return db.json({error:e instanceof core.CoreError?e.message:"Falha na operação cloud."},e instanceof core.CoreError?e.status:400);}}
  if(path.startsWith("/sync/")){try{return await sync(req,env)}catch(e){return db.json({error:"Falha de sincronização"},400);}}
  if(!env.OAUTH_KV||!env.OWNER_PASSWORD||env.OWNER_PASSWORD.length<32){
   if(path==="/mcp")return diagnostic(req,env,ctx);
