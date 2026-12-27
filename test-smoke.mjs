@@ -116,6 +116,13 @@ try{
  r=await get("/sync/pull?core=5",{headers:sync});assert.ok((await r.json()).tasks.some(t=>t.id===corrected.id));
  r=await post("/sync/result",{id:corrected.id,status:"running",result:{}},sync);assert.equal(r.status,200);
  r=await post("/api/v1/jobs/"+corrected.id+"/cancel",{},web);assert.equal(r.status,202);
+ // A linked draft must enqueue a fresh assembly, including when given the assembly ID.
+ r=await post("/sync/core/import",{drafts:[{...productionDraft,revision:"local5",project_id:projectId}]},sync);assert.equal(r.status,200);
+ const rebuild=await rpc("prepare_timeline",{id:projectId});assert.equal(rebuild.kind,"rebuild");assert.equal(rebuild.payload.previous_project_id,projectId);
+ r=await post("/api/v1/jobs",{id:draft.id,kind:"prepare"},web);assert.equal(r.status,202);assert.equal((await r.json()).id,rebuild.id);
+ r=await get("/sync/pull?core=5",{headers:sync});assert.ok(!(await r.json()).tasks.some(t=>t.id===rebuild.id));
+ r=await get("/sync/pull?core=6",{headers:sync});assert.ok((await r.json()).tasks.some(t=>t.id===rebuild.id));
+ console.log("PASS new analysis by draft or montage ID, deduplication and legacy gating");
  console.log("PASS manual link correction, canonicalization, authorization, legacy compatibility");
  console.log("PASS v4 caption validation, sync, metadata, legacy worker exclusion");
  console.log("PASS v3 production authorization, deduplication, progress, cancellation, retry, timeline and preview revision");

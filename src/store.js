@@ -7,7 +7,7 @@ const schema = [
 export async function ready(db) { await db.batch(schema.map(s=>db.prepare(s))); }
 export const json=(x,status=200)=>Response.json(x,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 const terminal=new Set(["done","error","rejected"]);
-export const types=["import_draft","edit_draft","create_idea","narration","prepare","render","cover","cover_asset","core_edit","asset_import","wizard_bind","media_download","timeline_edit","mark_ready","cancel_media","preview","caption_edit","media_link","media_download_corrected"];
+export const types=["import_draft","edit_draft","create_idea","narration","prepare","rebuild","render","cover","cover_asset","core_edit","asset_import","wizard_bind","media_download","timeline_edit","mark_ready","cancel_media","preview","caption_edit","media_link","media_download_corrected"];
 export async function queue(db,kind,title,payload,id=crypto.randomUUID()){
  if(!types.includes(kind))throw Error("Ação inválida");
  const p=JSON.stringify(payload);
@@ -24,8 +24,8 @@ export async function queueOnce(db,kind,title,payload){
  await db.prepare("INSERT INTO tasks(id,kind,title,payload,created,updated) SELECT ?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM tasks WHERE kind=? AND payload=? AND status IN ('pending','awaiting_approval','running'))").bind(id,kind,title.slice(0,200),p,now,now,kind,p).run();
  return decode(await db.prepare("SELECT * FROM tasks WHERE kind=? AND payload=? AND (id=? OR status IN ('pending','awaiting_approval','running')) ORDER BY created DESC LIMIT 1").bind(kind,p,id).first()) || decode(await db.prepare("SELECT * FROM tasks WHERE kind=? AND payload=? ORDER BY created DESC LIMIT 1").bind(kind,p).first());
 }
-export async function list(db,active=false,coreCapable=true,assetCapable=false,productionCapable=false,captionCapable=false,linksCapable=false){
- const q=active?"SELECT * FROM tasks WHERE status IN ('pending','awaiting_approval','running') "+(coreCapable?"":"AND kind<>'core_edit' ")+(assetCapable?"":"AND kind NOT IN ('asset_import','wizard_bind') ")+(productionCapable?"":"AND kind NOT IN ('media_download','timeline_edit','mark_ready','cancel_media','preview') ")+(captionCapable?"":"AND kind<>'caption_edit' ")+(linksCapable?"":"AND kind NOT IN ('media_link','media_download_corrected') ")+"ORDER BY CASE kind WHEN 'cancel_media' THEN 0 ELSE 1 END, CASE status WHEN 'pending' THEN 0 WHEN 'running' THEN 1 ELSE 2 END, created, CASE kind WHEN 'import_draft' THEN 0 ELSE 1 END LIMIT 15":"SELECT * FROM tasks ORDER BY created DESC LIMIT 100";
+export async function list(db,active=false,coreCapable=true,assetCapable=false,productionCapable=false,captionCapable=false,linksCapable=false,rebuildCapable=false){
+ const q=active?"SELECT * FROM tasks WHERE status IN ('pending','awaiting_approval','running') "+(coreCapable?"":"AND kind<>'core_edit' ")+(assetCapable?"":"AND kind NOT IN ('asset_import','wizard_bind') ")+(productionCapable?"":"AND kind NOT IN ('media_download','timeline_edit','mark_ready','cancel_media','preview') ")+(captionCapable?"":"AND kind<>'caption_edit' ")+(linksCapable?"":"AND kind NOT IN ('media_link','media_download_corrected') ")+(rebuildCapable?"":"AND kind<>'rebuild' ")+"ORDER BY CASE kind WHEN 'cancel_media' THEN 0 ELSE 1 END, CASE status WHEN 'pending' THEN 0 WHEN 'running' THEN 1 ELSE 2 END, created, CASE kind WHEN 'import_draft' THEN 0 ELSE 1 END LIMIT 15":"SELECT * FROM tasks ORDER BY created DESC LIMIT 100";
  return (await db.prepare(q).all()).results.map(decode);
 }
 export async function transition(db,id,status,result){

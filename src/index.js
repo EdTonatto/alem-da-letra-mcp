@@ -13,7 +13,7 @@ export {LocalRelay} from './local-relay.js';
 import { contracts } from './contracts.js';
 import formats from './skill-formats.json';
 const origin="https://alem-da-letra-mcp.edtonatto.workers.dev";
-const version="0.8.1";
+const version="0.9.0";
 const ownerKey=async env=>Array.from(await db.digest(env.OWNER_PASSWORD||"")).map(x=>x.toString(16).padStart(2,"0")).join("");
 const textResult=x=>({content:[{type:"text",text:JSON.stringify(x)}]});
 const ro={readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false};
@@ -46,7 +46,7 @@ function tools(env,authorized){
  register("update_project","Altera rascunho central com revisão cloud exata; sincronização local segue o modo pessoal ou supervisionado. Descrição pode ser editada nos quatro formatos.",z.object({id,revision:z.string().min(1).max(100),script:z.string().max(30000).optional(),narration:z.string().max(10000).optional(),description:z.string().max(10000).optional()}),async a=>core.patchProject(await catalog(),a.id,a),true);
  register("create_idea","Enfileira ideia para o Kanban local, respeitando o modo pessoal ou supervisionado.",z.object({title:short,notes:z.string().max(4000).default("")}),async a=>core.createIdea(await catalog(),a),true);
  register("generate_narration","Solicita narração de um rascunho existente. Pode consumir créditos; no modo pessoal usa a voz configurada, no modo supervisionado exige aprovação.",z.object({id}),a=>queue("narration","Gerar narração",a),true);
- register("prepare_timeline","Solicita preparação conforme modo pessoal ou supervisionado. Com fontes e narração já selecionadas, pode executar a API GPT; caso contrário, encaminha para o Wizard.",z.object({id}),a=>queue("prepare","Preparar montagem",a),true);
+ register("prepare_timeline","Analisa a montagem do rascunho ou projeto vinculado. Se já existe montagem, cria nova versão e preserva a anterior até concluir; pode consumir créditos GPT. Sem fontes ou narração, encaminha ao Wizard.",z.object({id}),async a=>core.queuePreparation(await catalog(),a.id),true);
  register("render_video","Solicita revisão/renderização local de um projeto existente. O usuário confirma no Studio.",z.object({id}),a=>queue("render","Renderizar vídeo",a),true);
  register("prepare_cover","Enfileira briefing de capa original vinculada a um projeto. Sem gerar imagem nesta ferramenta.",z.object({id,brief:z.string().min(5).max(4000)}),a=>queue("cover","Capa de publicação",a),true);
  register("upload_cover_chunk","Envia uma parte base64 de arquivo de capa original já disponível, sem buscar URLs. Gere UUID upload_id, use o mesmo draft_id, numere de 0, até 32 partes de 64000 caracteres base64 cada; máximo 1,5 MB de imagem PNG/JPG/WebP. Depois chame attach_cover com SHA-256 dos bytes completos.",z.object({upload_id:id,draft_id:id,index:z.number().int().min(0).max(31),total:z.number().int().min(1).max(32),data:z.string().min(4).max(64000)}),async a=>{await db.ready(env.DB);return covers.put(env.DB,a)},true);
@@ -65,7 +65,7 @@ async function sync(req,env){
  await db.ready(env.DB);
  const path=new URL(req.url).pathname;
  if(path==="/sync/relay"&&req.method==="GET")return relay.connect(req,env);
- if(path==="/sync/pull"&&req.method==="GET")return db.json({tasks:await db.list(env.DB,true,["1","2","3","4","5"].includes(new URL(req.url).searchParams.get("core")),["2","3","4","5"].includes(new URL(req.url).searchParams.get("core")),["3","4","5"].includes(new URL(req.url).searchParams.get("core")),["4","5"].includes(new URL(req.url).searchParams.get("core")),new URL(req.url).searchParams.get("core")==="5"),core_version:1,asset_version:1,storage:!!env.ASSETS});
+ if(path==="/sync/pull"&&req.method==="GET")return db.json({tasks:await db.list(env.DB,true,["1","2","3","4","5","6"].includes(new URL(req.url).searchParams.get("core")),["2","3","4","5","6"].includes(new URL(req.url).searchParams.get("core")),["3","4","5","6"].includes(new URL(req.url).searchParams.get("core")),["4","5","6"].includes(new URL(req.url).searchParams.get("core")),["5","6"].includes(new URL(req.url).searchParams.get("core")),new URL(req.url).searchParams.get("core")==="6"),core_version:1,asset_version:1,storage:!!env.ASSETS});
  if(path==="/sync/assets/status"&&req.method==="GET")return db.json(await assets.status(env));
  if(path==="/sync/assets"&&req.method==="POST")return db.json(await assets.begin(env,await db.parse(req,12000)));
  const file=path.match(/^\/sync\/assets\/([a-f0-9-]{36})(?:\/(parts\/([0-9]+)|finish|file))?$/i);

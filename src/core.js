@@ -40,6 +40,15 @@ export async function ready(db){
 export async function get(db,collection,id){
  return hydrate(await db.prepare(select+" WHERE e.collection=? AND e.id=?").bind(collection,id).first());
 }
+// Accept either draft ID or its currently linked assembly ID.
+export async function queuePreparation(db,id){
+ const direct=await get(db,"drafts",id);
+ const row=direct?null:await db.prepare("SELECT id FROM core_entities WHERE collection='drafts' AND json_extract(body,'$.project_id')=? LIMIT 1").bind(id).first();
+ const draft=direct||(row?await get(db,"drafts",row.id):null);
+ if(!draft)fail("Não há rascunho vinculando esta montagem.",404);
+ const rebuild=!!draft.project_id;
+ return store.queueOnce(db,rebuild?"rebuild":"prepare",rebuild?"Refazer análise da montagem":"Preparar montagem",{id:draft.id,...(rebuild?{previous_project_id:draft.project_id}:{})});
+}
 export async function list(db,collection,{limit=100,offset=0,summary=false}={}){
  if(!collections.includes(collection))fail("Coleção inválida.",404);
  limit=Math.max(1,Math.min(100,Number(limit)||100));offset=Math.max(0,Math.min(1000000,Number(offset)||0));
@@ -103,7 +112,7 @@ export async function patchProject(db,id,a){
 // Accept only explicitly selected metadata from the authorized Studio. The
 // uploader supplies stable IDs and omits paths, credentials and binary files.
 const fields={
- drafts:["id","title","kind","prompt","script","narration","description","project_id","created_at","revision","has_cover","tracks","kit","metadata","selection","narration_job","wizard_step","model","metadata_omitted"],
+ drafts:["id","title","kind","prompt","script","narration","description","project_id","previous_project_ids","created_at","revision","has_cover","tracks","kit","metadata","selection","narration_job","wizard_step","model","metadata_omitted"],
  projects:["id","title","artist","video_type","status","revision","duration","created_at","ready","timeline","publication","settings","timeline_omitted","edit","message","has_preview","audio_sources","caption_settings"],
  media:["id","title","format","status","url","size","created_at","source"],
  narrations:["id","title","status","created_at","voice_name","model","kind","duration","text"],

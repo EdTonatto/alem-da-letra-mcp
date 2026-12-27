@@ -59,7 +59,7 @@ export async function serve(req,env){
  const control=path.match(/^\/jobs\/([a-f0-9-]{36})\/(retry|cancel)$/i);
  if(control&&req.method==="POST"){
   const j=await store.get(env.DB,control[1]);if(!j)return store.json({error:"Tarefa não encontrada."},404);
-  if(control[2]==="retry"&&["error","rejected"].includes(j.status)&&["media_download","media_download_corrected","media_link","narration","prepare","render","timeline_edit","mark_ready","preview","caption_edit"].includes(j.kind))
+  if(control[2]==="retry"&&["error","rejected"].includes(j.status)&&["media_download","media_download_corrected","media_link","narration","prepare","rebuild","render","timeline_edit","mark_ready","preview","caption_edit"].includes(j.kind))
    return store.json(await store.queueOnce(env.DB,j.kind,j.title,j.payload),202);
   if(control[2]==="cancel"&&["media_download","media_download_corrected"].includes(j.kind)&&j.status==="running")
    return store.json(await store.queueOnce(env.DB,"cancel_media","Cancelar download",{task_id:j.id}),202);
@@ -120,7 +120,8 @@ export async function serve(req,env){
  }
  if(path==="/jobs"&&req.method==="POST"){
   const a=await store.parse(req,12000),kind=a.kind,id=a.id;
-  if(!["narration","prepare","render","mark_ready"].includes(kind)||typeof id!=="string"||!await core.get(env.DB,["render","mark_ready"].includes(kind)?"projects":"drafts",id))return store.json({error:"Projeto ou operação inválida."},400);
+  if(["prepare","rebuild"].includes(kind)&&typeof id==="string")return store.json(await core.queuePreparation(env.DB,id),202);
+  if(!["narration","prepare","rebuild","render","mark_ready"].includes(kind)||typeof id!=="string"||!await core.get(env.DB,["render","mark_ready"].includes(kind)?"projects":"drafts",id))return store.json({error:"Projeto ou operação inválida."},400);
   return store.json(await store.queueOnce(env.DB,kind,({narration:"Gerar narração",prepare:"Preparar montagem",render:"Renderizar vídeo",mark_ready:"Marcar pronto para publicar"})[kind],{id}),202);
  }
  if(path==="/status"&&req.method==="GET"){const snap=await store.snapshot(env.DB);return store.json({core_version:1,online:snap.online,updated:snap.updated,automation:snap.automation||{personal:false,voice_configured:false},counts:await core.counts(env.DB)});}
