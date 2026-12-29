@@ -47,6 +47,65 @@
             ],
             "additionalProperties": false
           }
+        },
+        "voice_direction": {
+          "type": "array",
+          "maxItems": 60,
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "emotion": {
+                "type": "string"
+              },
+              "speed": {
+                "type": "number",
+                "minimum": 0.75,
+                "maximum": 1.25
+              },
+              "expressiveness": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "pitch_shift": {
+                "type": "number",
+                "minimum": -4,
+                "maximum": 4
+              },
+              "pitch_variance": {
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 2
+              },
+              "pause_after_ms": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "tag": {
+                "enum": [
+                  null,
+                  "excited",
+                  "sad",
+                  "whispers"
+                ]
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "text",
+              "emotion",
+              "speed",
+              "expressiveness",
+              "pitch_shift",
+              "pitch_variance",
+              "pause_after_ms",
+              "tag"
+            ]
+          }
         }
       },
       "required": [
@@ -58,7 +117,7 @@
       ],
       "additionalProperties": false
     },
-    "format": "# Roteiro detalhado — contrato com Studio (Significado)\n\nUTF-8, texto simples, no máximo 30.000 caracteres, sem cercas Markdown. Importar em Roteiro detalhado · direção livre (GPT). Um bloco por trecho contínuo, não por legenda. A montagem normal usa Timing adaptável.\n\n## Estrutura estável\n\nExemplo fictício, reduzir ou expandir para a duração solicitada. Os períodos de fala do exemplo são ilustrativos. Não copiar exemplos nem campos vazios para um kit real.\n\n```text\nALÉM DA LETRA — SIGNIFICADO\nTÍTULO / ARTISTA: Canção fictícia — Artista fictício\nDURAÇÃO ALVO: 26 s (ESTIMADA)\nPERFIL: ALTA RETENÇÃO\nGANCHO VISUAL: E se a melodia escondesse outra história?\nFAIXA A: Canção fictícia — versão de estúdio, arquivo ainda não fornecido.\nYOUTUBE OFICIAL A: NÃO LOCALIZADO / NÃO VERIFICADO\nDIREÇÃO: 9:16; gancho visual no quadro zero e título/artista no cabeçalho; voz PT-BR; cortes naturais; legenda da voz sincronizada por palavra. Fundo de clipe sincronizado opcional, escurecido/desfocado conforme controles do Studio.\nSINCRONIZAÇÃO: durações abaixo estimadas, não são janelas obrigatórias. Alinhar às gravações reais, sem acelerar a voz; usar as âncoras para encontrar o trecho musical.\nINTERPRETAÇÃO: [ideia central específica]\n\nM01 — SOMENTE MÚSICA A\nFUNÇÃO: GANCHO MUSICAL\nDURAÇÃO ESTIMADA: 4 s\nORIGEM NA MÚSICA: A CONFIRMAR\nÂNCORAS: [refrão mais reconhecível; ocorrência e sinais sonoros concretos]\nLETRA ORIGINAL: A CONFIRMAR PELA TRANSCRIÇÃO DO ÁUDIO\nDIREÇÃO: música a 100%, sem locução; clipe A sincronizado se enviado; legendar o canto confirmado.\n\nN01 — NARRAÇÃO A\nDURAÇÃO ESTIMADA: 8 s\nFALA: Uma canção pode mudar de sentido quando a gente percebe o contraste entre a melodia e a história.\nDESTAQUE VISUAL: contraste entre a melodia e a história\nMÚSICA DE FUNDO: faixa A após o gancho; continuidade a 2,5%, inclusive nas pausas.\nDIREÇÃO: introduzir o tema e passar à música após a última palavra.\n\nM02 — SOMENTE MÚSICA A\nDURAÇÃO ESTIMADA: 5 s\nORIGEM NA MÚSICA: A CONFIRMAR\nÂNCORAS: [seção e ocorrência; motivo sonoro de início e de fim, específicos da gravação]\nLETRA ORIGINAL: [MUSICA] A fictional line from a fictional song\nTRADUÇÃO PT-BR: Uma frase fictícia de uma canção fictícia\nDIREÇÃO: música a 100%, sem voz do narrador; legendar apenas palavras efetivamente cantadas; voltar à fala após o corte.\n\nN02 — NARRAÇÃO A\nDURAÇÃO ESTIMADA: 9 s\nFALA: E essa diferença é justamente o que transforma um refrão simples numa história que fica na cabeça. Você já tinha reparado?\nMÚSICA DE FUNDO: faixa A contínua, a 2,5%.\nDIREÇÃO: retorno suave à voz; encerramento.\n\nFONTES: [URLs verificadas e contexto factual, se houver]\n```\n\n## Campos, faixas e legendas\n\n- Rótulos exatos dos cabeçalhos: `N01 — NARRAÇÃO A` ou `M01 — SOMENTE MÚSICA A`. Numeração independente por tipo, sempre crescente; começar com M01 — SOMENTE MÚSICA A, seguido de N01. Incluir FUNÇÃO: GANCHO MUSICAL somente no primeiro M01; duração de 3–6 s, refrão ou assinatura sonora, sem locução, videoclipe A sincronizado quando disponível. Roteiros legados sem marcador iniciados por N01 continuam importáveis. A–D são os arquivos musicais e não a locução. Declarar cada faixa adicional no cabeçalho e sua versão quando relevante.\n- PERFIL: ALTA RETENÇÃO e GANCHO VISUAL: texto de 1–12 palavras, máximo 90 caracteres, somente no cabeçalho. O Studio ativa o motor HTML em novos projetos e mostra o texto desde o primeiro quadro, sem locução ou alteração de áudio. O usuário pode editar/desativar. Para formato clássico solicitado, omitir ambos.\n- DESTAQUE VISUAL: opcional, uma frase de 2–7 palavras consecutivas copiadas da FALA daquele N (máx. 55 caracteres). Usar expressões únicas para busca na legenda sincronizada. Não incluir na narração limpa. Não usar em M.\n- FUNÇÃO: LOOP MUSICAL: opcional, apenas no último M, com âncoras concretas à música e relação com o início. É orientação de montagem, não promessa de loop perfeito.\n- YOUTUBE OFICIAL A (B–D se usadas): uma linha por gravação no cabeçalho, URL direta e verificada do vídeo oficial correspondente ou `NÃO LOCALIZADO / NÃO VERIFICADO`. Não incluir no texto falado.\n- DURAÇÃO ESTIMADA: número positivo com unidade s. É sugestão de ritmo, não início/fim na timeline. Total estimado corresponde à soma. Para N, estimar pela quantidade de palavras; para M, pelo trecho selecionado. Não escrever horários absolutos do vídeo no modo adaptável.\n- FALA: exatamente um campo, numa linha, sem instruções entre parênteses; não existir em M. O arquivo de narração limpa é formado exclusivamente pelos campos FALA, unidos por uma linha em branco.\n- MÚSICA DE FUNDO: usar continuidade musical e volume baixo; especificar seção diferente apenas se essencial e identificável. Não cortar a música a cada frase. O Studio faz a mixagem/fades.\n- ORIGEM NA MÚSICA: `A CONFIRMAR` quando não analisada, ou `VERIFICADA — 00:40–00:45 (versão ...)` somente quando aferida na fonte exata. Em ambos os casos, ÂNCORAS deve indicar seção (verso/refrão/ponte ou instrumental), ocorrência (primeira/segunda etc.) e sinais auditivos concretos. Nunca confundir o início/fim do arquivo com o do vídeo.\n- Para canto com letra utilizável: `LETRA ORIGINAL: [MUSICA] ...` e `TRADUÇÃO PT-BR: ...` para língua estrangeira. Para português, omitir tradução. Não colocar marcador em qualquer outro campo. Quando não puder fornecer a letra, escrever `LETRA ORIGINAL: A CONFIRMAR PELA TRANSCRIÇÃO DO ÁUDIO` e orientar extrair apenas o canto correspondente e traduzir fielmente no app; não inventar. Instrumental: `LETRA ORIGINAL: INSTRUMENTAL — SEM LEGENDA`, sem tradução. Se a transcrição for incerta, manter sem legenda e sinalizar na revisão.\n- DIREÇÃO: uma nota curta de ritmo, propósito do corte, volume e visual quando específico. Os campos GANCHO VISUAL e DESTAQUE VISUAL são executados pelo renderer HTML do perfil Alta retenção; outras notas de DIREÇÃO são apenas sugestões. Não repetir genéricos, criar nomes de imagens fictícios ou prescrever comandos. O app tem motor HTML e controles próprios.\n- FONTES: breves e separadas dos N/M, não são texto falado. URLs reais; distinguir leitura editorial e informação factual.\n\n## Exceção: horários finais rígidos a pedido\n\nApenas quando o usuário expressamente quiser janelas obrigatórias, acrescentar ao fim uma única seção delimitada, com linhas contíguas desde zero, IDs e faixas iguais aos blocos da narrativa, sem lacunas. Exemplo fictício:\n\n```text\n[TIMELINE FINAL]\nM01 | SOMENTE MÚSICA A | 00:00–00:04 | volume=100%\nN01 | NARRAÇÃO A | 00:04–00:12 | volume=2,5%\nM02 | SOMENTE MÚSICA A | 00:12–00:17 | origem=00:40–00:45 | volume=100%\nN02 | NARRAÇÃO A | 00:17–00:26 | volume=2,5%\n[/TIMELINE FINAL]\n```\n\nO Studio interpreta esta seção localmente e impõe timing fixo, inclusive em projetos inicialmente adaptáveis. `origem=` é opcional e deve ser omitido se desconhecido; sua duração deve coincidir com o intervalo final quando especificada para M. Não colocar um intervalo de origem sem confirmação. Se a duração real da voz for incompatível, orientar revisão da timeline; não ordenar aceleração automática. Nunca incluir a seção acima como mero exemplo no roteiro entregue.\n"
+    "format": "# Roteiro detalhado — contrato com Studio (Significado)\n\nUTF-8, texto simples, no máximo 30.000 caracteres, sem cercas Markdown. Importar em Roteiro detalhado · direção livre (GPT). Um bloco por trecho contínuo, não por legenda. A montagem normal usa Timing adaptável.\n\n## Estrutura estável\n\nExemplo fictício, reduzir ou expandir para a duração solicitada. Os períodos de fala do exemplo são ilustrativos. Não copiar exemplos nem campos vazios para um kit real.\n\n```text\nALÉM DA LETRA — SIGNIFICADO\nTÍTULO / ARTISTA: Canção fictícia — Artista fictício\nDURAÇÃO ALVO: 26 s (ESTIMADA)\nPERFIL: ALTA RETENÇÃO\nGANCHO VISUAL: E se a melodia escondesse outra história?\nFAIXA A: Canção fictícia — versão de estúdio, arquivo ainda não fornecido.\nYOUTUBE OFICIAL A: NÃO LOCALIZADO / NÃO VERIFICADO\nDIREÇÃO: 9:16; gancho visual no quadro zero e título/artista no cabeçalho; voz PT-BR; cortes naturais; legenda da voz sincronizada por palavra. Fundo de clipe sincronizado opcional, escurecido/desfocado conforme controles do Studio.\nSINCRONIZAÇÃO: durações abaixo estimadas, não são janelas obrigatórias. Alinhar às gravações reais, sem acelerar a voz; usar as âncoras para encontrar o trecho musical.\nINTERPRETAÇÃO: [ideia central específica]\n\nM01 — SOMENTE MÚSICA A\nFUNÇÃO: GANCHO MUSICAL\nDURAÇÃO ESTIMADA: 4 s\nORIGEM NA MÚSICA: A CONFIRMAR\nÂNCORAS: [refrão mais reconhecível; ocorrência e sinais sonoros concretos]\nLETRA ORIGINAL: A CONFIRMAR PELA TRANSCRIÇÃO DO ÁUDIO\nDIREÇÃO: música a 100%, sem locução; clipe A sincronizado se enviado; legendar o canto confirmado.\n\nN01 — NARRAÇÃO A\nDURAÇÃO ESTIMADA: 8 s\nFALA: Uma canção pode mudar de sentido quando a gente percebe o contraste entre a melodia e a história.\nDESTAQUE VISUAL: contraste entre a melodia e a história\nMÚSICA DE FUNDO: faixa A após o gancho; continuidade a 2,5%, inclusive nas pausas.\nDIREÇÃO: introduzir o tema e passar à música após a última palavra.\n\nM02 — SOMENTE MÚSICA A\nDURAÇÃO ESTIMADA: 5 s\nORIGEM NA MÚSICA: A CONFIRMAR\nÂNCORAS: [seção e ocorrência; motivo sonoro de início e de fim, específicos da gravação]\nLETRA ORIGINAL: [MUSICA] A fictional line from a fictional song\nTRADUÇÃO PT-BR: Uma frase fictícia de uma canção fictícia\nDIREÇÃO: música a 100%, sem voz do narrador; legendar apenas palavras efetivamente cantadas; voltar à fala após o corte.\n\nN02 — NARRAÇÃO A\nDURAÇÃO ESTIMADA: 9 s\nFALA: E essa diferença é justamente o que transforma um refrão simples numa história que fica na cabeça. Você já tinha reparado?\nMÚSICA DE FUNDO: faixa A contínua, a 2,5%.\nDIREÇÃO: retorno suave à voz; encerramento.\n\nFONTES: [URLs verificadas e contexto factual, se houver]\n```\n\n## Campos, faixas e legendas\n\n- Rótulos exatos dos cabeçalhos: `N01 — NARRAÇÃO A` ou `M01 — SOMENTE MÚSICA A`. Numeração independente por tipo, sempre crescente; começar com M01 — SOMENTE MÚSICA A, seguido de N01. Incluir FUNÇÃO: GANCHO MUSICAL somente no primeiro M01; duração de 3–6 s, refrão ou assinatura sonora, sem locução, videoclipe A sincronizado quando disponível. Roteiros legados sem marcador iniciados por N01 continuam importáveis. A–D são os arquivos musicais e não a locução. Declarar cada faixa adicional no cabeçalho e sua versão quando relevante.\n- PERFIL: ALTA RETENÇÃO e GANCHO VISUAL: texto de 1–12 palavras, máximo 90 caracteres, somente no cabeçalho. O Studio ativa o motor HTML em novos projetos e mostra o texto desde o primeiro quadro, sem locução ou alteração de áudio. O usuário pode editar/desativar. Para formato clássico solicitado, omitir ambos.\n- DESTAQUE VISUAL: opcional, uma frase de 2–7 palavras consecutivas copiadas da FALA daquele N (máx. 55 caracteres). Usar expressões únicas para busca na legenda sincronizada. Não incluir na narração limpa. Não usar em M.\n- FUNÇÃO: LOOP MUSICAL: opcional, apenas no último M, com âncoras concretas à música e relação com o início. É orientação de montagem, não promessa de loop perfeito.\n- YOUTUBE OFICIAL A (B–D se usadas): uma linha por gravação no cabeçalho, URL direta e verificada do vídeo oficial correspondente ou `NÃO LOCALIZADO / NÃO VERIFICADO`. Não incluir no texto falado.\n- DURAÇÃO ESTIMADA: número positivo com unidade s. É sugestão de ritmo, não início/fim na timeline. Total estimado corresponde à soma. Para N, estimar pela quantidade de palavras; para M, pelo trecho selecionado. Não escrever horários absolutos do vídeo no modo adaptável.\n- FALA: exatamente um campo, numa linha, sem instruções entre parênteses; não existir em M. O arquivo de narração limpa é formado exclusivamente pelos campos FALA, unidos por uma linha em branco.\n- MÚSICA DE FUNDO: usar continuidade musical e volume baixo; especificar seção diferente apenas se essencial e identificável. Não cortar a música a cada frase. O Studio faz a mixagem/fades.\n- ORIGEM NA MÚSICA: `A CONFIRMAR` quando não analisada, ou `VERIFICADA — 00:40–00:45 (versão ...)` somente quando aferida na fonte exata. Em ambos os casos, ÂNCORAS deve indicar seção (verso/refrão/ponte ou instrumental), ocorrência (primeira/segunda etc.) e sinais auditivos concretos. Nunca confundir o início/fim do arquivo com o do vídeo.\n- Para canto com letra utilizável: `LETRA ORIGINAL: [MUSICA] ...` e `TRADUÇÃO PT-BR: ...` para língua estrangeira. Para português, omitir tradução. Não colocar marcador em qualquer outro campo. Quando não puder fornecer a letra, escrever `LETRA ORIGINAL: A CONFIRMAR PELA TRANSCRIÇÃO DO ÁUDIO` e orientar extrair apenas o canto correspondente e traduzir fielmente no app; não inventar. Instrumental: `LETRA ORIGINAL: INSTRUMENTAL — SEM LEGENDA`, sem tradução. Se a transcrição for incerta, manter sem legenda e sinalizar na revisão.\n- DIREÇÃO: uma nota curta de ritmo, propósito do corte, volume e visual quando específico. Os campos GANCHO VISUAL e DESTAQUE VISUAL são executados pelo renderer HTML do perfil Alta retenção; outras notas de DIREÇÃO são apenas sugestões. Não repetir genéricos, criar nomes de imagens fictícios ou prescrever comandos. O app tem motor HTML e controles próprios.\n- FONTES: breves e separadas dos N/M, não são texto falado. URLs reais; distinguir leitura editorial e informação factual.\n\n## Exceção: horários finais rígidos a pedido\n\nApenas quando o usuário expressamente quiser janelas obrigatórias, acrescentar ao fim uma única seção delimitada, com linhas contíguas desde zero, IDs e faixas iguais aos blocos da narrativa, sem lacunas. Exemplo fictício:\n\n```text\n[TIMELINE FINAL]\nM01 | SOMENTE MÚSICA A | 00:00–00:04 | volume=100%\nN01 | NARRAÇÃO A | 00:04–00:12 | volume=2,5%\nM02 | SOMENTE MÚSICA A | 00:12–00:17 | origem=00:40–00:45 | volume=100%\nN02 | NARRAÇÃO A | 00:17–00:26 | volume=2,5%\n[/TIMELINE FINAL]\n```\n\nO Studio interpreta esta seção localmente e impõe timing fixo, inclusive em projetos inicialmente adaptáveis. `origem=` é opcional e deve ser omitido se desconhecido; sua duração deve coincidir com o intervalo final quando especificada para M. Não colocar um intervalo de origem sem confirmação. Se a duração real da voz for incompatível, orientar revisão da timeline; não ordenar aceleração automática. Nunca incluir a seção acima como mero exemplo no roteiro entregue.\n\n\n## Direção vocal (MCP)\nPlaneje a direção vocal junto com a redação, sem reescrever as falas. voice_direction é uma lista ordenada de frases completas (1–60), com texto exatamente igual à narração quando unido por espaços, ignorando apenas espaços em branco. Para quiz, use answer_voice de cada pergunta e outro nessa ordem; ranking sem locução usa []. Campos por frase: text, emotion (intenção editorial curta), speed (0.75–1.25), expressiveness (0–1), pitch_shift (-4 a 4 semitons), pitch_variance (0.5–2), pause_after_ms (0–1000), tag (null ou excited, sad, whispers). Use tags com parcimônia: elas podem desativar expressiveness e só se aplicam a clones Instant. Não inclua tags na narração limpa; varie por significado e mantenha a identidade da voz. Não crie frases nos blocos musicais. Prefira pausas curtas e ajustes sutis. Não altere duração prevista para forçar interpretação."
   },
   "sample": {
     "json_schema": {
@@ -120,6 +179,65 @@
         },
         "connection": {
           "type": "string"
+        },
+        "voice_direction": {
+          "type": "array",
+          "maxItems": 60,
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "emotion": {
+                "type": "string"
+              },
+              "speed": {
+                "type": "number",
+                "minimum": 0.75,
+                "maximum": 1.25
+              },
+              "expressiveness": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "pitch_shift": {
+                "type": "number",
+                "minimum": -4,
+                "maximum": 4
+              },
+              "pitch_variance": {
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 2
+              },
+              "pause_after_ms": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "tag": {
+                "enum": [
+                  null,
+                  "excited",
+                  "sad",
+                  "whispers"
+                ]
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "text",
+              "emotion",
+              "speed",
+              "expressiveness",
+              "pitch_shift",
+              "pitch_variance",
+              "pause_after_ms",
+              "tag"
+            ]
+          }
         }
       },
       "required": [
@@ -133,7 +251,7 @@
       ],
       "additionalProperties": false
     },
-    "format": "# Contrato Sample_Projeto.json (v1)\nObjeto JSON UTF-8 com exatamente schema, metadata e script:\n```json\n{\n  \"schema\": \"alem-da-letra-sample/v1\",\n  \"metadata\": {\n    \"a\": {\"title\":\"Título do hit\",\"artist\":\"Artista A\",\"year\":2011},\n    \"b\": {\"title\":\"Título da gravação original\",\"artist\":\"Artista B\",\"year\":1967},\n    \"relationship\":\"sample\",\n    \"connection\":\"Motivo de guitarra\"\n  },\n  \"script\":\"ROTEIRO DETALHADO\\nPERFIL: ALTA RETENÇÃO\\nGANCHO VISUAL: De onde veio este som?\\nM01 — SOMENTE MÚSICA A — 0–4 s (planejado)\\nOrigem: entrada do motivo (a confirmar).\\nN01 — NARRAÇÃO A — 4–10 s\\nFala: Escute agora a outra gravação.\\nM02 — SOMENTE MÚSICA B — 10–15 s\\nOrigem: primeira repetição do motivo (a confirmar).\\nM03 — SOMENTE MÚSICA A — 15–19 s\\nOrigem: retorno ao motivo (a confirmar).\"\n}\n```\nNo roteiro integral (script), registrar no cabeçalho YOUTUBE OFICIAL A e YOUTUBE OFICIAL B com URL direta oficial verificada ou status NÃO LOCALIZADO / NÃO VERIFICADO; repetir no mapa de áudios e nas fontes. Não alterar o schema JSON.\n\nA e B: title/artist obrigatórios 1–100 caracteres, year inteiro 1800–2100 ou null. relationship: sample / interpolation / comparison / cover. connection: descrição comprovada, até 160 caracteres (pode ser vazia). script: texto integral até 30.000 caracteres; sem HTML, sem EDL inventada. JSON deve ter até 100 KB. Não usar timestamps estimados como origem=; GPT só planeja após arquivos reais. O app importa JSON como metadados + roteiro, e o usuário adiciona os arquivos de áudio/vídeo. A primeira faixa musical B revela sua identidade no HTML; não é necessário gerar imagens individuais.\n\nPERFIL: ALTA RETENÇÃO e GANCHO VISUAL: texto obrigatório para o perfil padrão, somente dentro de script (não são campos extras do JSON). O gancho tem 1–12 palavras e até 90 caracteres; não é fala/legenda, nem revela B. M01 é música exclusiva A no quadro zero. Antes da primeira música exclusiva B, manter fundo A. Preferir B em até 15 s, retorno A após B, conferindo o motivo real na revisão. O Studio deriva a abertura e revelação dos cortes validados; o tempo planejado não é forçado.\n"
+    "format": "# Contrato Sample_Projeto.json (v1)\nObjeto JSON UTF-8 com exatamente schema, metadata e script:\n```json\n{\n  \"schema\": \"alem-da-letra-sample/v1\",\n  \"metadata\": {\n    \"a\": {\"title\":\"Título do hit\",\"artist\":\"Artista A\",\"year\":2011},\n    \"b\": {\"title\":\"Título da gravação original\",\"artist\":\"Artista B\",\"year\":1967},\n    \"relationship\":\"sample\",\n    \"connection\":\"Motivo de guitarra\"\n  },\n  \"script\":\"ROTEIRO DETALHADO\\nPERFIL: ALTA RETENÇÃO\\nGANCHO VISUAL: De onde veio este som?\\nM01 — SOMENTE MÚSICA A — 0–4 s (planejado)\\nOrigem: entrada do motivo (a confirmar).\\nN01 — NARRAÇÃO A — 4–10 s\\nFala: Escute agora a outra gravação.\\nM02 — SOMENTE MÚSICA B — 10–15 s\\nOrigem: primeira repetição do motivo (a confirmar).\\nM03 — SOMENTE MÚSICA A — 15–19 s\\nOrigem: retorno ao motivo (a confirmar).\"\n}\n```\nNo roteiro integral (script), registrar no cabeçalho YOUTUBE OFICIAL A e YOUTUBE OFICIAL B com URL direta oficial verificada ou status NÃO LOCALIZADO / NÃO VERIFICADO; repetir no mapa de áudios e nas fontes. Não alterar o schema JSON.\n\nA e B: title/artist obrigatórios 1–100 caracteres, year inteiro 1800–2100 ou null. relationship: sample / interpolation / comparison / cover. connection: descrição comprovada, até 160 caracteres (pode ser vazia). script: texto integral até 30.000 caracteres; sem HTML, sem EDL inventada. JSON deve ter até 100 KB. Não usar timestamps estimados como origem=; GPT só planeja após arquivos reais. O app importa JSON como metadados + roteiro, e o usuário adiciona os arquivos de áudio/vídeo. A primeira faixa musical B revela sua identidade no HTML; não é necessário gerar imagens individuais.\n\nPERFIL: ALTA RETENÇÃO e GANCHO VISUAL: texto obrigatório para o perfil padrão, somente dentro de script (não são campos extras do JSON). O gancho tem 1–12 palavras e até 90 caracteres; não é fala/legenda, nem revela B. M01 é música exclusiva A no quadro zero. Antes da primeira música exclusiva B, manter fundo A. Preferir B em até 15 s, retorno A após B, conferindo o motivo real na revisão. O Studio deriva a abertura e revelação dos cortes validados; o tempo planejado não é forçado.\n\n\n## Direção vocal (MCP)\nPlaneje a direção vocal junto com a redação, sem reescrever as falas. voice_direction é uma lista ordenada de frases completas (1–60), com texto exatamente igual à narração quando unido por espaços, ignorando apenas espaços em branco. Para quiz, use answer_voice de cada pergunta e outro nessa ordem; ranking sem locução usa []. Campos por frase: text, emotion (intenção editorial curta), speed (0.75–1.25), expressiveness (0–1), pitch_shift (-4 a 4 semitons), pitch_variance (0.5–2), pause_after_ms (0–1000), tag (null ou excited, sad, whispers). Use tags com parcimônia: elas podem desativar expressiveness e só se aplicam a clones Instant. Não inclua tags na narração limpa; varie por significado e mantenha a identidade da voz. Não crie frases nos blocos musicais. Prefira pausas curtas e ajustes sutis. Não altere duração prevista para forçar interpretação."
   },
   "quiz": {
     "json_schema": {
@@ -239,6 +357,65 @@
             "questions"
           ],
           "additionalProperties": false
+        },
+        "voice_direction": {
+          "type": "array",
+          "maxItems": 60,
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "emotion": {
+                "type": "string"
+              },
+              "speed": {
+                "type": "number",
+                "minimum": 0.75,
+                "maximum": 1.25
+              },
+              "expressiveness": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "pitch_shift": {
+                "type": "number",
+                "minimum": -4,
+                "maximum": 4
+              },
+              "pitch_variance": {
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 2
+              },
+              "pause_after_ms": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "tag": {
+                "enum": [
+                  null,
+                  "excited",
+                  "sad",
+                  "whispers"
+                ]
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "text",
+              "emotion",
+              "speed",
+              "expressiveness",
+              "pitch_shift",
+              "pitch_variance",
+              "pause_after_ms",
+              "tag"
+            ]
+          }
         }
       },
       "required": [
@@ -248,7 +425,7 @@
       ],
       "additionalProperties": false
     },
-    "format": "# Formato de planejamento e montagem\n\nCriar JSON em UTF-8 a partir do prompt. O gerador usa dados exatamente como fornecidos, valida gabarito, registra estados visuais HTML, sem gerar imagens, e calcula a timeline. Os tempos são previstos salvo áudio medido. correct_index é zero-based (A=0, B=1, C=2, D=3). Escolha automática de alternativas erradas e validação factual são trabalho editorial obrigatório anterior ao script. O usuário pode passar só o tema e as respostas corretas; a skill completa perguntas, opções (por padrão uma correta + três erradas) e músicas e calcula correct_index. Não pedir distratores nem JSON ao usuário. Usar opções reais pesquisadas quando se trata de entidades musicais e variar a posição da correta. O exemplo estruturado abaixo é o manifesto interno produzido pela skill, não a entrada que Eduardo precisa digitar.\n\nExemplo fictício (não é um quiz sobre artistas reais):\n\n    {\n      \"title\": \"Você reconhece o som?\",\n      \"retention_profile\": \"high\",\n      \"outro\": \"Quantas você acertou? Siga o Além da Letra e encaminhe esse desafio para seus amigos!\",\n      \"outro_seconds\": 6.5,\n      \"questions\": [\n        {\n          \"question\": \"Qual é o nome desta faixa?\",\n          \"options\": [\"Estrelas\", \"Maré Alta\", \"Horizonte\", \"Noite Azul\"],\n          \"correct_index\": 1,\n          \"difficulty\": \"Fácil\",\n          \"music\": {\n            \"title\": \"Maré Alta\",\n            \"artist\": \"Artista fictício\",\n            \"version\": \"Gravação a confirmar\",\n            \"youtube_url\": null,\n            \"file\": null,\n            \"section\": \"Início do primeiro refrão, do ataque da guitarra até o fim da frase melódica\",\n            \"source_start\": null,\n            \"source_status\": \"A CONFIRMAR\",\n            \"seconds\": 5\n          },\n          \"answer_voice\": \"A resposta é Maré Alta!\",\n          \"answer_seconds\": 3.0\n        }\n      ]\n    }\n\n- retention_profile: \"high\" (padrão editorial: abre com pista musical, sem INTRO/pergunta narrada, timer nos 3 s finais da pista) ou \"classic\" (legado: INTRO, fala da pergunta, pista, timer separado). O script mantém compatibilidade com planos que não possuam o campo, interpretados como classic.\n- intro e question_voice apenas no clássico; outro e answer_voice são texto efetivamente a gravar, PT-BR. Se segundos não informados, script estima a 145 palavras/minuto, com folga. Resposta reserva 0.25 s no começo para SFX, depois entra fala. Encerramento pede seguir e encaminhar desafio.\n- music: cada pergunta tem sua própria gravação/recorte, mesmo se faixa se repetir. Usar source_start em segundos do arquivo musical somente se verificado na gravação correta, junto a file (identificador/nome do arquivo real), version, source_status VERIFIED e section. Fim calculado como início + segundos de pista. Sem gravação, usar null e A CONFIRMAR, descrever âncora auditiva de início/fim, nunca inventar timestamps de origem. Posições de origem são diferentes dos tempos cumulativos do vídeo.\n- music.youtube_url: URL canônica do vídeo oficial verificado da gravação (`https://www.youtube.com/watch?v=VIDEO_ID`) ou null se não localizado/verificado. Repetir a mesma URL para uma gravação repetida; o gerador valida o formato, não a oficialidade. O roteiro e o mapa de áudios exibem o link ou o status explícito de indisponibilidade.\n- question_seconds, music.seconds, answer_seconds: duração positiva; música sugerida 4–7 s, revelação 2.5–4 s. Ajustar voz e duração ao texto real. Timer sempre 3 s, repartido em três estados de tela de um segundo. No high, question_start=music_start, timer_start=reveal_start-3, a pista dura até reveal_start (mínimo 3 s). Não acrescentar janela separada. No classic o timer começa depois da música. Efeito de acerto começa no frame da revelação.\n- Gerador agenda pergunta neutra a todo bloco de pista (e fala da pergunta, no clássico), preserva alternativas neutras durante timer e revela correta somente depois. O Studio renderiza estados visuais em HTML, sem PNGs. Não mostrar nome/artista da música no card neutro se estragar desafio. Música não é materializada; kit referencia trecho a inserir.\n- Para duração real depois de gravar voz e obter áudio, atualizar segundos de fala e recortes; gerar cronograma novamente antes de editar. Não acelerar voz sem autorização.\n\nExecutar com Python 3 (sem Pillow):\n\n    python3 /caminho/da/skill/scripts/build_quiz_kit.py quiz.json --out-dir ./quiz_saida\n\nScript exige diretório de saída novo/vazio para evitar misturar arquivos de projetos anteriores.\n\nJSON de timeline usa tempos absolutos em segundos, inclui eventos que podem se sobrepor (estado visual e áudio, por exemplo) e campos de recorte referentes ao arquivo musical original. Quiz_Narracao_Timestamps.txt tem apenas falas com tempos cumulativos, não linhas de música. Quiz_Narracao_Limpa.txt contém as mesmas falas sem tempos, uma por parágrafo e sem cabeçalho ou qualquer metadado. TXT detalhado descreve execução de cada fase, inclusive onde pista começa/termina no vídeo e tempo de origem quando conhecido. WAVs são efeitos originais sintetizados localmente, sem áudio de terceiros.\n\n\n## Identificação para o Studio\n\nO gerador atribui automaticamente M01, M02 etc. por gravação distinta (artista, título e versão), preservando o mesmo código ao repetir uma música. Cada evento music inclui `track_id` e `expected_file`, e cada evento de narração indica NARRACAO e o ID da fala. O JSON inclui `music_tracks` e o ZIP inclui `Quiz_Mapa_Audios.txt`. `expected_file` é só um nome sugerido sem extensão: não substitui `file` nem confirma timestamps. O Studio usa esses IDs, a transcrição e o roteiro para montar os recortes com GPT; solicitar revisão de recortes provisórios.\n\nOs eventos visuais preservam type image, com file null, render_mode html e visual_state (question, countdown, answer, outro; intro apenas no clássico). Não criar nem referenciar PNGs de montagem; a informação da pergunta, alternativas e gabarito em questions permite ao Studio gerar seus cards.\n\nNo high, o evento image question cobre toda a pista; os três countdown sobrepõem seus últimos três segundos. O Studio usa uma única fase music com timer_over_music=3, recalculado sobre os recortes reais, e nunca duplica a pista ou o timer em segmentos separados.\n"
+    "format": "# Formato de planejamento e montagem\n\nCriar JSON em UTF-8 a partir do prompt. O gerador usa dados exatamente como fornecidos, valida gabarito, registra estados visuais HTML, sem gerar imagens, e calcula a timeline. Os tempos são previstos salvo áudio medido. correct_index é zero-based (A=0, B=1, C=2, D=3). Escolha automática de alternativas erradas e validação factual são trabalho editorial obrigatório anterior ao script. O usuário pode passar só o tema e as respostas corretas; a skill completa perguntas, opções (por padrão uma correta + três erradas) e músicas e calcula correct_index. Não pedir distratores nem JSON ao usuário. Usar opções reais pesquisadas quando se trata de entidades musicais e variar a posição da correta. O exemplo estruturado abaixo é o manifesto interno produzido pela skill, não a entrada que Eduardo precisa digitar.\n\nExemplo fictício (não é um quiz sobre artistas reais):\n\n    {\n      \"title\": \"Você reconhece o som?\",\n      \"retention_profile\": \"high\",\n      \"outro\": \"Quantas você acertou? Siga o Além da Letra e encaminhe esse desafio para seus amigos!\",\n      \"outro_seconds\": 6.5,\n      \"questions\": [\n        {\n          \"question\": \"Qual é o nome desta faixa?\",\n          \"options\": [\"Estrelas\", \"Maré Alta\", \"Horizonte\", \"Noite Azul\"],\n          \"correct_index\": 1,\n          \"difficulty\": \"Fácil\",\n          \"music\": {\n            \"title\": \"Maré Alta\",\n            \"artist\": \"Artista fictício\",\n            \"version\": \"Gravação a confirmar\",\n            \"youtube_url\": null,\n            \"file\": null,\n            \"section\": \"Início do primeiro refrão, do ataque da guitarra até o fim da frase melódica\",\n            \"source_start\": null,\n            \"source_status\": \"A CONFIRMAR\",\n            \"seconds\": 5\n          },\n          \"answer_voice\": \"A resposta é Maré Alta!\",\n          \"answer_seconds\": 3.0\n        }\n      ]\n    }\n\n- retention_profile: \"high\" (padrão editorial: abre com pista musical, sem INTRO/pergunta narrada, timer nos 3 s finais da pista) ou \"classic\" (legado: INTRO, fala da pergunta, pista, timer separado). O script mantém compatibilidade com planos que não possuam o campo, interpretados como classic.\n- intro e question_voice apenas no clássico; outro e answer_voice são texto efetivamente a gravar, PT-BR. Se segundos não informados, script estima a 145 palavras/minuto, com folga. Resposta reserva 0.25 s no começo para SFX, depois entra fala. Encerramento pede seguir e encaminhar desafio.\n- music: cada pergunta tem sua própria gravação/recorte, mesmo se faixa se repetir. Usar source_start em segundos do arquivo musical somente se verificado na gravação correta, junto a file (identificador/nome do arquivo real), version, source_status VERIFIED e section. Fim calculado como início + segundos de pista. Sem gravação, usar null e A CONFIRMAR, descrever âncora auditiva de início/fim, nunca inventar timestamps de origem. Posições de origem são diferentes dos tempos cumulativos do vídeo.\n- music.youtube_url: URL canônica do vídeo oficial verificado da gravação (`https://www.youtube.com/watch?v=VIDEO_ID`) ou null se não localizado/verificado. Repetir a mesma URL para uma gravação repetida; o gerador valida o formato, não a oficialidade. O roteiro e o mapa de áudios exibem o link ou o status explícito de indisponibilidade.\n- question_seconds, music.seconds, answer_seconds: duração positiva; música sugerida 4–7 s, revelação 2.5–4 s. Ajustar voz e duração ao texto real. Timer sempre 3 s, repartido em três estados de tela de um segundo. No high, question_start=music_start, timer_start=reveal_start-3, a pista dura até reveal_start (mínimo 3 s). Não acrescentar janela separada. No classic o timer começa depois da música. Efeito de acerto começa no frame da revelação.\n- Gerador agenda pergunta neutra a todo bloco de pista (e fala da pergunta, no clássico), preserva alternativas neutras durante timer e revela correta somente depois. O Studio renderiza estados visuais em HTML, sem PNGs. Não mostrar nome/artista da música no card neutro se estragar desafio. Música não é materializada; kit referencia trecho a inserir.\n- Para duração real depois de gravar voz e obter áudio, atualizar segundos de fala e recortes; gerar cronograma novamente antes de editar. Não acelerar voz sem autorização.\n\nExecutar com Python 3 (sem Pillow):\n\n    python3 /caminho/da/skill/scripts/build_quiz_kit.py quiz.json --out-dir ./quiz_saida\n\nScript exige diretório de saída novo/vazio para evitar misturar arquivos de projetos anteriores.\n\nJSON de timeline usa tempos absolutos em segundos, inclui eventos que podem se sobrepor (estado visual e áudio, por exemplo) e campos de recorte referentes ao arquivo musical original. Quiz_Narracao_Timestamps.txt tem apenas falas com tempos cumulativos, não linhas de música. Quiz_Narracao_Limpa.txt contém as mesmas falas sem tempos, uma por parágrafo e sem cabeçalho ou qualquer metadado. TXT detalhado descreve execução de cada fase, inclusive onde pista começa/termina no vídeo e tempo de origem quando conhecido. WAVs são efeitos originais sintetizados localmente, sem áudio de terceiros.\n\n\n## Identificação para o Studio\n\nO gerador atribui automaticamente M01, M02 etc. por gravação distinta (artista, título e versão), preservando o mesmo código ao repetir uma música. Cada evento music inclui `track_id` e `expected_file`, e cada evento de narração indica NARRACAO e o ID da fala. O JSON inclui `music_tracks` e o ZIP inclui `Quiz_Mapa_Audios.txt`. `expected_file` é só um nome sugerido sem extensão: não substitui `file` nem confirma timestamps. O Studio usa esses IDs, a transcrição e o roteiro para montar os recortes com GPT; solicitar revisão de recortes provisórios.\n\nOs eventos visuais preservam type image, com file null, render_mode html e visual_state (question, countdown, answer, outro; intro apenas no clássico). Não criar nem referenciar PNGs de montagem; a informação da pergunta, alternativas e gabarito em questions permite ao Studio gerar seus cards.\n\nNo high, o evento image question cobre toda a pista; os três countdown sobrepõem seus últimos três segundos. O Studio usa uma única fase music com timer_over_music=3, recalculado sobre os recortes reais, e nunca duplica a pista ou o timer em segmentos separados.\n\n\n## Direção vocal (MCP)\nPlaneje a direção vocal junto com a redação, sem reescrever as falas. voice_direction é uma lista ordenada de frases completas (1–60), com texto exatamente igual à narração quando unido por espaços, ignorando apenas espaços em branco. Para quiz, use answer_voice de cada pergunta e outro nessa ordem; ranking sem locução usa []. Campos por frase: text, emotion (intenção editorial curta), speed (0.75–1.25), expressiveness (0–1), pitch_shift (-4 a 4 semitons), pitch_variance (0.5–2), pause_after_ms (0–1000), tag (null ou excited, sad, whispers). Use tags com parcimônia: elas podem desativar expressiveness e só se aplicam a clones Instant. Não inclua tags na narração limpa; varie por significado e mantenha a identidade da voz. Não crie frases nos blocos musicais. Prefira pausas curtas e ajustes sutis. Não altere duração prevista para forçar interpretação."
   },
   "ranking": {
     "json_schema": {
@@ -367,6 +544,65 @@
             "tracks"
           ],
           "additionalProperties": false
+        },
+        "voice_direction": {
+          "type": "array",
+          "maxItems": 60,
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "emotion": {
+                "type": "string"
+              },
+              "speed": {
+                "type": "number",
+                "minimum": 0.75,
+                "maximum": 1.25
+              },
+              "expressiveness": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "pitch_shift": {
+                "type": "number",
+                "minimum": -4,
+                "maximum": 4
+              },
+              "pitch_variance": {
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 2
+              },
+              "pause_after_ms": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "tag": {
+                "enum": [
+                  null,
+                  "excited",
+                  "sad",
+                  "whispers"
+                ]
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "text",
+              "emotion",
+              "speed",
+              "expressiveness",
+              "pitch_shift",
+              "pitch_variance",
+              "pause_after_ms",
+              "tag"
+            ]
+          }
         }
       },
       "required": [
@@ -376,6 +612,6 @@
       ],
       "additionalProperties": false
     },
-    "format": "# Contrato Ranking_Projeto.json v1 (Studio)\n\nObjeto JSON UTF-8, sem Markdown, exemplo mínimo:\n```json\n{\n  \"format\": \"alem-da-letra-ranking\", \"version\": 1,\n  \"title\": \"Top 3 Lady Gaga\", \"subtitle\": \"LADY GAGA / 2008–2009\",\n  \"ranking_basis\": \"editorial\", \"intro_seconds\": 1.2, \"outro_seconds\": 2,\n  \"cta\": \"Qual música faltou?\",\n  \"tracks\": [\n    {\"rank\": 3, \"track_id\": \"M01\", \"title\": \"Just Dance\", \"artist\": \"Lady Gaga feat. Colby O’Donis\", \"year\": 2008, \"album\": \"The Fame\", \"duration\": 6, \"anchor\": \"Refrão principal; localizar na gravação real\", \"source_start\": null, \"clip_start\": null, \"youtube_url\": null, \"has_music_video\": null, \"colors\": [\"#FF4FBA\", \"#5337F7\", \"#C8F8FF\"]},\n    {\"rank\": 2, \"track_id\": \"M02\", \"title\": \"Poker Face\", \"artist\": \"Lady Gaga\", \"year\": 2008, \"album\": \"The Fame\", \"duration\": 6, \"anchor\": \"Gancho do refrão\", \"source_start\": null, \"clip_start\": null, \"youtube_url\": null, \"has_music_video\": null, \"colors\": [\"#73E6FF\", \"#6649BB\", \"#F8EDFF\"]},\n    {\"rank\": 1, \"track_id\": \"M03\", \"title\": \"Bad Romance\", \"artist\": \"Lady Gaga\", \"year\": 2009, \"album\": \"The Fame Monster\", \"duration\": 8, \"anchor\": \"Refrão principal\", \"source_start\": null, \"clip_start\": null, \"youtube_url\": null, \"has_music_video\": null, \"colors\": [\"#FF406C\", \"#921E52\", \"#FFE4E8\"]}\n  ]\n}\n```\nExemplo de estrutura apenas; pesquisar links oficiais na produção real. 1–30 faixas; ranks N..1, IDs M01..MNN, duração 3–20 s; intro 0–3 s, outro 0–5 s; total máximo 720 s. `source_start` e `clip_start` são offsets independentes na mídia, nunca timestamps do vídeo final. Null = pendente no editor. O Studio aceita JSON ou ZIP com Ranking_Projeto.json na raiz. Não incluir mídia comercial no ZIP. Arquivos locais sugeridos: M01.mp3, M01-cover.jpg, M01-clip.mp4, M01-poster.jpg. Se o vídeo contém a própria gravação e não houver MP3, pode servir como fonte de áudio: ajuste ambos offsets para a mesma posição. Capa/clipe são opcionais; se falta clipe, usar imagem alternativa, depois capa e finalmente arte procedural.\n"
+    "format": "# Contrato Ranking_Projeto.json v1 (Studio)\n\nObjeto JSON UTF-8, sem Markdown, exemplo mínimo:\n```json\n{\n  \"format\": \"alem-da-letra-ranking\", \"version\": 1,\n  \"title\": \"Top 3 Lady Gaga\", \"subtitle\": \"LADY GAGA / 2008–2009\",\n  \"ranking_basis\": \"editorial\", \"intro_seconds\": 1.2, \"outro_seconds\": 2,\n  \"cta\": \"Qual música faltou?\",\n  \"tracks\": [\n    {\"rank\": 3, \"track_id\": \"M01\", \"title\": \"Just Dance\", \"artist\": \"Lady Gaga feat. Colby O’Donis\", \"year\": 2008, \"album\": \"The Fame\", \"duration\": 6, \"anchor\": \"Refrão principal; localizar na gravação real\", \"source_start\": null, \"clip_start\": null, \"youtube_url\": null, \"has_music_video\": null, \"colors\": [\"#FF4FBA\", \"#5337F7\", \"#C8F8FF\"]},\n    {\"rank\": 2, \"track_id\": \"M02\", \"title\": \"Poker Face\", \"artist\": \"Lady Gaga\", \"year\": 2008, \"album\": \"The Fame\", \"duration\": 6, \"anchor\": \"Gancho do refrão\", \"source_start\": null, \"clip_start\": null, \"youtube_url\": null, \"has_music_video\": null, \"colors\": [\"#73E6FF\", \"#6649BB\", \"#F8EDFF\"]},\n    {\"rank\": 1, \"track_id\": \"M03\", \"title\": \"Bad Romance\", \"artist\": \"Lady Gaga\", \"year\": 2009, \"album\": \"The Fame Monster\", \"duration\": 8, \"anchor\": \"Refrão principal\", \"source_start\": null, \"clip_start\": null, \"youtube_url\": null, \"has_music_video\": null, \"colors\": [\"#FF406C\", \"#921E52\", \"#FFE4E8\"]}\n  ]\n}\n```\nExemplo de estrutura apenas; pesquisar links oficiais na produção real. 1–30 faixas; ranks N..1, IDs M01..MNN, duração 3–20 s; intro 0–3 s, outro 0–5 s; total máximo 720 s. `source_start` e `clip_start` são offsets independentes na mídia, nunca timestamps do vídeo final. Null = pendente no editor. O Studio aceita JSON ou ZIP com Ranking_Projeto.json na raiz. Não incluir mídia comercial no ZIP. Arquivos locais sugeridos: M01.mp3, M01-cover.jpg, M01-clip.mp4, M01-poster.jpg. Se o vídeo contém a própria gravação e não houver MP3, pode servir como fonte de áudio: ajuste ambos offsets para a mesma posição. Capa/clipe são opcionais; se falta clipe, usar imagem alternativa, depois capa e finalmente arte procedural.\n\n\n## Direção vocal (MCP)\nPlaneje a direção vocal junto com a redação, sem reescrever as falas. voice_direction é uma lista ordenada de frases completas (1–60), com texto exatamente igual à narração quando unido por espaços, ignorando apenas espaços em branco. Para quiz, use answer_voice de cada pergunta e outro nessa ordem; ranking sem locução usa []. Campos por frase: text, emotion (intenção editorial curta), speed (0.75–1.25), expressiveness (0–1), pitch_shift (-4 a 4 semitons), pitch_variance (0.5–2), pause_after_ms (0–1000), tag (null ou excited, sad, whispers). Use tags com parcimônia: elas podem desativar expressiveness e só se aplicam a clones Instant. Não inclua tags na narração limpa; varie por significado e mantenha a identidade da voz. Não crie frases nos blocos musicais. Prefira pausas curtas e ajustes sutis. Não altere duração prevista para forçar interpretação."
   }
 }
