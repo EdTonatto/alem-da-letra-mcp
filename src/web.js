@@ -280,6 +280,7 @@ p.append(node("h3","Mídias a conferir"));const choicesDownload=[];
     footer.append(button(v.kind==="ranking"?"Continuar para montagem":"Continuar para narração",async()=>{const media=Object.fromEntries(Object.entries(choices).map(([k,el])=>[k,el.value]));if(Object.values(media).some(x=>!x))throw Error("Confirme uma mídia local para cada faixa.");await advance(v.kind==="ranking"?"assembly":"voice",media)},"button"))}
   }else if(step==="voice"){
    p.append(node("h3","Narração"),node("p",v.narration||v.plan?.narration||""));
+   const direction=v.voice_direction||v.plan?.voice_direction||[];if(direction.length)p.append(node("p","Direção vocal importada: "+direction.length+" frases. Uma chamada HeyGen por frase; selecione modelo compatível no Studio.","hint"));
    p.append(button("Gerar narração no PC",()=>requestJob("narration",id),"button"));
    const voices=(await api("/narrations?limit=100")).items;const select=field(p,"Narração concluída","select");select.append(new Option("Não selecionada",""));for(const n of voices.filter(x=>x.status==="done"))select.append(new Option(n.title,n.id));select.value=v.narration_job||"";
    if(live.online&&v.narration_job)fileActions(p,"narration",v.narration_job,"audio/mpeg",v.title);

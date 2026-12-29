@@ -53,7 +53,7 @@ export async function list(db,collection,{limit=100,offset=0,summary=false}={}){
  if(!collections.includes(collection))fail("Coleção inválida.",404);
  limit=Math.max(1,Math.min(100,Number(limit)||100));offset=Math.max(0,Math.min(1000000,Number(offset)||0));
  const rows=(await db.prepare(select+" WHERE e.collection=? ORDER BY e.updated DESC,e.id LIMIT ? OFFSET ?").bind(collection,limit,offset).all()).results;
- return rows.map(r=>{const item=hydrate(r);if(!summary)return item;const {plan,script,narration,kit,timeline,description,metadata,selection,edit,audio_sources,caption_settings,local_version,...rest}=item;return rest});
+ return rows.map(r=>{const item=hydrate(r);if(!summary)return item;const {plan,script,narration,voice_direction,kit,timeline,description,metadata,selection,edit,audio_sources,caption_settings,local_version,...rest}=item;return rest});
 }
 export async function counts(db){
  const rows=(await db.prepare("SELECT collection,count(*) AS count FROM core_entities GROUP BY collection").all()).results;
@@ -63,14 +63,27 @@ function insertTask(db,id,kind,title,payload,timestamp){
  const raw=json(payload);if(raw.length>150000)fail("Plano excede limite.");
  return db.prepare("INSERT INTO tasks(id,kind,title,payload,created,updated) VALUES(?,?,?,?,?,?)").bind(id,kind,title.slice(0,200),raw,timestamp,timestamp);
 }
+export function validateVoiceDirection(plan,kind){
+ if(plan.voice_direction===undefined)return;
+ const rows=plan.voice_direction;
+ const spoken=kind==="quiz"?[...(plan.kit?.questions||[]).map(q=>q.answer_voice),plan.kit?.outro].join(" "):kind==="ranking"?"":plan.narration;
+ const norm=x=>typeof x==="string"?x.trim().replace(/\s+/g," "):"";
+ if(!Array.isArray(rows)||rows.length>60||(!rows.length&&norm(spoken)))fail("Direção vocal incompleta.");
+ const ranges={speed:[.75,1.25],expressiveness:[0,1],pitch_shift:[-4,4],pitch_variance:[.5,2],pause_after_ms:[0,1000]};
+ for(const r of rows){
+  if(!object(r)||typeof r.text!=="string"||!r.text.trim()||r.text.length>10000||typeof r.emotion!=="string"||r.emotion.length>120||!["excited","sad","whispers",null].includes(r.tag)||!Number.isInteger(r.pause_after_ms)||Object.entries(ranges).some(([k,[a,b]])=>typeof r[k]!=="number"||!Number.isFinite(r[k])||r[k]<a||r[k]>b))fail("Parâmetros de direção vocal inválidos.");
+ }
+ if(norm(rows.map(r=>r.text).join(" "))!==norm(spoken))fail("Direção vocal não corresponde à narração limpa.");
+}
 export async function createProject(db,a){
  if(!kinds.has(a.kind))fail("Tipo de vídeo inválido.");
  const title=bounded(a.title,200,"Título",true),prompt=bounded(a.prompt,6000,"Prompt",true),plan=a.plan;
  if(!object(plan)||json(plan).length>140000)fail("Plano inválido.");
  // The Studio still performs the full existing skill normalization before materializing.
  if(typeof plan.title!=="string")fail("Plano sem título.");
+ validateVoiceDirection(plan,a.kind);
  for(const [key,max] of [["script",30000],["narration",10000],["description",10000]])if(plan[key]!==undefined)bounded(plan[key],max,key);
- const id=crypto.randomUUID(),t=now(),body={id,kind:a.kind,title,prompt,plan,script:plan.script||"",narration:plan.narration||"",description:plan.description||"",created_at:new Date(t).toISOString()};
+ const id=crypto.randomUUID(),t=now(),body={id,kind:a.kind,title,prompt,plan,...(plan.voice_direction!==undefined?{voice_direction:plan.voice_direction}:{}),script:plan.script||"",narration:plan.narration||"",description:plan.description||"",created_at:new Date(t).toISOString()};
  await db.batch([
   db.prepare("INSERT INTO core_entities(collection,id,body,version,pending_task,created,updated) VALUES('drafts',?,?,1,?,?,?)").bind(id,json(body),id,t,t),
   insertTask(db,id,"import_draft",title,{kind:a.kind,prompt,plan},t)
@@ -99,6 +112,7 @@ export async function patchProject(db,id,a){
  const base=Object.fromEntries(Object.keys(changes).map(k=>[k,String((local||body)[k]??"").trim()]));
  const task_id=crypto.randomUUID(),t=now(),next={...body,...changes};
  if(object(next.plan))next.plan={...next.plan,...changes};
+ if("narration" in changes){delete next.voice_direction;if(next.plan)delete next.plan.voice_direction;}
  const payload={id,changes,base,revision:local?.revision||null,cloud_revision:"cloud:"+(row.version+1)};
  // Conditional insert and version update share a D1 transaction; no orphan
  // tasks or lost edits when two browser sessions save simultaneously.
@@ -112,10 +126,10 @@ export async function patchProject(db,id,a){
 // Accept only explicitly selected metadata from the authorized Studio. The
 // uploader supplies stable IDs and omits paths, credentials and binary files.
 const fields={
- drafts:["id","title","kind","prompt","script","narration","description","project_id","previous_project_ids","created_at","revision","has_cover","tracks","kit","metadata","selection","narration_job","wizard_step","model","metadata_omitted"],
+ drafts:["id","title","kind","prompt","script","narration","description","project_id","previous_project_ids","created_at","revision","has_cover","tracks","kit","metadata","selection","narration_job","wizard_step","model","metadata_omitted","voice_direction"],
  projects:["id","title","artist","video_type","status","revision","duration","created_at","ready","timeline","publication","settings","timeline_omitted","edit","message","has_preview","audio_sources","caption_settings"],
  media:["id","title","format","status","url","size","created_at","source"],
- narrations:["id","title","status","created_at","voice_name","model","kind","duration","text"],
+ narrations:["id","title","status","created_at","voice_name","model","kind","duration","text","voice_direction","completed_phrases"],
  ideas:["id","title","notes","column","column_id","tag_id"],
  tags:["id","name"],boards:["id","revision","columns"],usage:["id","summary"]
 };

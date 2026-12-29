@@ -1,5 +1,5 @@
 const track={title:"string",artist:"string",year:"integer|null",youtube_url:"canonical YouTube reference|null"};
-const base={title:"string",description:"Descrição + 5 hashtags"};
+const base={title:"string",description:"Descrição + 5 hashtags",voice_direction:[{text:"frase exata",emotion:"intenção editorial",speed:"number 0.75–1.25",expressiveness:"number 0–1",pitch_shift:"number -4–4",pitch_variance:"number 0.5–2",pause_after_ms:"integer 0–1000",tag:"excited|sad|whispers|null"}]};
 export const contracts={
  meaning:{skill:"alem-da-letra",plan:{...base,script:"roteiro detalhado",narration:"somente falas",tracks:[track]},rules:"Análise documentada; gancho inicial, sem reproduzir letra protegida. Use referências oficiais, sem baixar mídias. Cortes de origem a confirmar."},
  sample:{skill:"alem-da-letra-sample",plan:{...base,script:"roteiro detalhado A/B",narration:"somente falas",tracks:[track,track],relationship:"sample|interpolation|comparison|cover",connection:"explicação"},rules:"Verifique créditos, faixas A/B e relação. Sem timestamps inventados."},
